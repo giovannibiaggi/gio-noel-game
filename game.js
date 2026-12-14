@@ -2,6 +2,12 @@
 (() => {
   'use strict';
 
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ===== DURAÇÃO DO JOGO, em minutos =====
+  // 1 para testes, 2.5 para a versão final. É a única variável a mudar.
+  const DURACAO_JOGO_MIN = 1;
+
   // Resolução lógica (pixel art); o canvas é ampliado por CSS sem suavização.
   const W = 216;
   const H = 384;
@@ -15,13 +21,22 @@
   const SPEED_SICK = 70;
   const GIFT_TIME = 5; // segundos em que tudo de ruim vira presente
   const PTS = { food: 10, gift: 25, win: 500, life: 100 };
+  const SLIP_TIME = 2;   // bola de neve: escorrega
+  const SLOW_TIME = 2.5; // xarope: fica lento
+  const INTRO_TIME = 2.2;
+  const SPECIAL_TIME = 3.6;
+  // Tempo de jogo de cada fase, descontando as aberturas e o golpe especial
+  const PHASE_DUR = Math.max(10, (DURACAO_JOGO_MIN * 60 - 3 * (INTRO_TIME + SPECIAL_TIME)) / 3);
+  // Força de cada comida, ajustada para a barra encher perto do fim da fase
+  const POWER_SCALE = clamp(16.7 / PHASE_DUR, 0.3, 1.5);
+  const LATE_FILL = Math.max(8, 200 / PHASE_DUR); // força/s que entra sozinha se a fase passar do tempo
 
   // Fases: cada uma um pouco mais rápida, sem exagero (público infantil)
   const PHASES = [
     null,
-    { name: 'A SALA DE NATAL', speed: 1.0, throwEvery: 1.5, foodEvery: 1.5, ouch: 'AAAI! MEU CAFE!' },
-    { name: 'O TELHADO NEVANDO', speed: 1.2, throwEvery: 1.3, foodEvery: 1.35, ouch: 'NAAAO! VOLTO JA!' },
-    { name: 'O CONSULTORIO DO VILAO', speed: 1.4, throwEvery: 1.15, foodEvery: 1.2, ouch: 'ME RENDO!' },
+    { name: 'A SALA DE NATAL', speed: 1.0, throwEvery: 1.8, foodEvery: 1.5, ouch: 'AAAI! MEU CAFE!' },
+    { name: 'O TELHADO NEVANDO', speed: 1.2, throwEvery: 1.6, foodEvery: 1.35, ouch: 'NAAAO! VOLTO JA!' },
+    { name: 'O CONSULTORIO DO VILAO', speed: 1.4, throwEvery: 1.45, foodEvery: 1.2, ouch: 'ME RENDO!' },
   ];
 
   const canvas = document.getElementById('game');
@@ -40,8 +55,6 @@
   const endMessage = document.getElementById('end-message');
   const endScore = document.getElementById('end-score');
   const muteBtn = document.getElementById('mute-btn');
-
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // Gerador pseudoaleatório fixo, para os cenários saírem sempre iguais
   function seeded(seed) {
@@ -79,6 +92,8 @@
   const gioGold = tinted(img.gio, '#ffd700', 0.55);
   const gioGreen = tinted(img.gio, '#4cff3b', 0.55);
   const vilaoWhite = tinted(img.vilao, '#ffffff', 0.85);
+  const gioIce = tinted(img.gio, '#9ad8ff', 0.55);
+  const gioPink = tinted(img.gio, '#ff4fa3', 0.5);
 
   // Pixel art a partir de texto: cada letra é uma cor, '.' é transparente.
   function pixelArt(rows, colors) {
@@ -205,6 +220,76 @@
     .map(([b, k]) => pixelArt(GIFT_ROWS, { b, k, y: '#ffd700', w: '#ffffff' }));
   const GIFT_W = 20;
   const PAINT = ['#ff3b3b', '#ffd700', '#4cff3b', '#3a9bff', '#ff7ce0', '#b04aff', '#ff8a00'];
+
+  // Ataques especiais de cada fase (2x, cores e formas bem diferentes)
+  const ORN_ROWS = [
+    '....kk....',
+    '...k..k...',
+    '...cccc...',
+    '..rrrrrr..',
+    '.rwwrrrrd.',
+    'rwwrrrrrrd',
+    'rwrrrrrrrd',
+    'yyyyyyyyyy',
+    'rrrrrrrrdd',
+    '.rrrrrrdd.',
+    '..rrrddd..',
+    '...dddd...',
+  ];
+  const ornArts = [['#e8283c', '#a8102a'], ['#3a8bff', '#2050b0']]
+    .map(([r, d]) => pixelArt(ORN_ROWS, { k: '#b8c0d0', c: '#c79a1a', r, d, w: '#ffffff', y: '#ffd700' }));
+  const snowArt = pixelArt([
+    '...wwww...',
+    '.wwwwwwss.',
+    '.wwwwwwwss',
+    'wwwwwwwwss',
+    'wwwwwwwsss',
+    'wwwwwwssss',
+    'wwwwwsssss',
+    '.wwssssbb.',
+    '..sssbbb..',
+    '...bbbb...',
+  ], { w: '#ffffff', s: '#cfe0ff', b: '#9ab8e8' });
+  const syrupArt = pixelArt([
+    '....pp....',
+    '....pp....',
+    '...pppp...',
+    '...pwpp...',
+    '..pwppppp.',
+    '..pwpppp..',
+    '.pppppppp.',
+    '.pppppppd.',
+    '.ppppppdd.',
+    '..ppppdd..',
+    '...dddd...',
+    '..........',
+  ], { p: '#ff4fa3', w: '#ffc0e0', d: '#b0206a' });
+  const stethArt = pixelArt([
+    '.g........g.',
+    '.g........g.',
+    '.t........t.',
+    '..t......t..',
+    '...t....t...',
+    '....t..t....',
+    '.....tt.....',
+    '.....t......',
+    '.....t......',
+    '....sss.....',
+    '...sswss....',
+    '....sss.....',
+  ], { g: '#e0e6f0', t: '#ff3b3b', s: '#c0c8d8', w: '#ffffff' });
+
+  const ATK = {
+    enfeite: { name: 'BOLA DE ENFEITE!', color: '#ff6b6b', size: [20, 24] },
+    neve: { name: 'BOLA DE NEVE!', color: '#cfe0ff', size: [20, 20] },
+    xarope: { name: 'XAROPE GOSMENTO!', color: '#ff7ce0', size: [20, 24] },
+    esteto: { name: 'ESTETOSCOPIO!', color: '#ffffff', size: [24, 24] },
+  };
+  const PHASE_ATTACKS = [null, ['enfeite'], ['neve'], ['xarope', 'esteto']];
+  const ATTACK_EVERY = [0, 4.2, 3.8, 3.4];
+  const WINDUP = 0.7; // o vilão avisa com um "!" antes de cada ataque
+  const FLOOR_Y = PLAYER_Y + SPRITE; // linha dos pés do Gio
+  const GRAVITY = 240;
 
   // Engrenagem dourada da ponta do raio, desenhada pixel a pixel (gira)
   const GEAR = 15;
@@ -393,13 +478,14 @@
   let lives, totalTime, phaseTime, throwTimer, foodTimer, invuln, shake;
   let power, goldTimer, sickTimer, introTimer, specialT, beamPts, beamJitter;
   let score, gifts, ze, zeTimer, giftTimer, splats, blobs;
+  let attacks, puddles, attackTimer, attackCount, seenAttacks, slipTimer, slowTimer;
   let lastTime = 0;
   let clock = 0; // tempo geral para animações
 
   function resetGame() {
     phase = 1;
-    player = { x: W / 2 - SPRITE / 2, y: PLAYER_Y, targetX: W / 2 - SPRITE / 2 };
-    villain = { x: W / 2 - SPRITE / 2, y: VILLAIN_Y, dir: 1, vy: 0 };
+    player = { x: W / 2 - SPRITE / 2, y: PLAYER_Y, targetX: W / 2 - SPRITE / 2, vx: 0 };
+    villain = { x: W / 2 - SPRITE / 2, y: VILLAIN_Y, dir: 1, vy: 0, windup: 0 };
     particles = [];
     popups = [];
     totalTime = 0;
@@ -422,13 +508,21 @@
     sickTimer = 0;
     gifts = [];
     ze = null;
-    zeTimer = 5 + Math.random() * 3; // o Zé aparece pelo menos uma vez em cada fase
+    zeTimer = PHASE_DUR * (0.25 + Math.random() * 0.35); // o Zé aparece uma única vez por fase
+    attacks = [];
+    puddles = [];
+    attackTimer = 3;
+    attackCount = 0;
+    seenAttacks = {};
+    slipTimer = 0;
+    slowTimer = 0;
+    villain.windup = 0;
     giftTimer = 0;
     splats = [];
     blobs = [];
     villain.y = -SPRITE; // o vilão desce na abertura da fase
     villain.vy = 0;
-    introTimer = 2.2;
+    introTimer = INTRO_TIME;
     state = 'intro';
     Audio8.setLevel(n);
   }
@@ -581,19 +675,23 @@
     });
   }
 
+  // A barra só pode encher no ritmo da fase: o que sobra fica guardado
+  const powerCap = () => MAX_POWER * Math.min(1, phaseTime / PHASE_DUR);
+  const effPower = () => Math.min(power, powerCap());
+
   function eat(f) {
     const def = FOOD[f.type];
     const cx = f.x + FOOD_W / 2;
     const cy = f.y + FOOD_H / 2;
     if (def.good) {
-      power = Math.min(MAX_POWER, power + def.power);
+      power = Math.min(MAX_POWER, power + def.power * POWER_SCALE);
       goldTimer = 0.8;
       burst(cx, cy, ['#ffd700', '#fff3a0', '#ffb300', '#ffffff'], 18);
       addPopup(def.text, '#ffd700');
       score += PTS.food;
       addPopup(`+${PTS.food}`, '#ffffff');
       Audio8.sfx('good');
-      if (power >= MAX_POWER) startSpecial();
+      if (state === 'playing' && effPower() >= MAX_POWER) startSpecial();
     } else {
       sickTimer = SICK_TIME;
       burst(cx, cy, ['#4cff3b', '#2e9e3e', '#b6ff9e'], 14, 60);
@@ -618,6 +716,11 @@
     foods = [];
     gifts = [];
     blobs = [];
+    attacks.forEach((a) => burst(a.x, a.y, ['#ffffff', '#ffd700'], 5, 40));
+    attacks = [];
+    villain.windup = 0;
+    slipTimer = 0;
+    slowTimer = 0;
     if (ze && ze.t < ZE_OUT) ze.t = ZE_OUT;
     burst(player.x + SPRITE / 2, player.y + SPRITE / 2, ['#ffd700', '#ffffff', '#ff3b3b', '#7cff6b'], 40, 140);
     Audio8.sfx('special');
@@ -626,7 +729,7 @@
 
   const BEAM_START = 1.0;
   const BEAM_END = 2.3;
-  const SPECIAL_END = 3.6;
+  const SPECIAL_END = SPECIAL_TIME;
 
   function updateSpecial(dt) {
     const prev = specialT;
@@ -741,7 +844,12 @@
       burst(f.x + FOOD_W / 2, f.y + FOOD_H / 2, PAINT, 6, 50);
       return false;
     });
+    attacks.forEach((a) => { addGift(a.x - GIFT_W / 2, a.y - GIFT_W / 2, 0, 70); burst(a.x, a.y, PAINT, 6, 50); });
+    attacks = [];
+    villain.windup = 0;
     sickTimer = 0;
+    slipTimer = 0;
+    slowTimer = 0;
     addPopup('TINTA DO ZE!', '#ff7ce0', W / 2, ze.y - 12);
     Audio8.sfx('paint');
   }
@@ -755,7 +863,7 @@
     }
     ze.t += dt;
     if (!ze.thrown && ze.t >= ZE_THROW && state === 'playing') throwPaint();
-    if (ze.t >= ZE_GONE) { ze = null; zeTimer = 14 + Math.random() * 8; }
+    if (ze.t >= ZE_GONE) { ze = null; zeTimer = Infinity; } // não volta nesta fase
   }
 
   function updatePaint(dt) {
@@ -794,14 +902,164 @@
     }
   }
 
+  // ---------- Ataques especiais ----------
+  // Reflete uma posição x nas paredes (para prever onde a bola de enfeite cai)
+  function reflectX(x) {
+    const a = 10;
+    const b = W - 10;
+    const span = b - a;
+    let u = (x - a) % (2 * span);
+    if (u < 0) u += 2 * span;
+    return a + (u <= span ? u : 2 * span - u);
+  }
+
+  function launchAttack(type) {
+    const def = ATK[type];
+    const sx = villain.x + SPRITE / 2;
+    const sy = villain.y + SPRITE - 4;
+    const sp = PHASES[phase].speed;
+    if (giftTimer > 0) { addGift(sx - GIFT_W / 2, sy, 0, 70); return; }
+    if (!seenAttacks[type]) {
+      seenAttacks[type] = true;
+      addPopup(def.name, def.color, W / 2, villain.y + SPRITE + 8);
+    }
+    const [w, h] = def.size;
+    const a = { type, x: sx, y: sy, w, h, vx: 0, vy: 0, rot: 0, t: 0 };
+    if (type === 'enfeite') {
+      // Lança em arco para um ponto perto do Gio; quica uma vez e se quebra
+      a.art = ornArts[Math.floor(Math.random() * ornArts.length)];
+      const tx = clamp(player.x + SPRITE / 2 + (Math.random() - 0.5) * 100, 16, W - 16);
+      const gy = FLOOR_Y - h / 2;
+      a.vy = -60;
+      const tFall = (-a.vy + Math.sqrt(a.vy * a.vy + 2 * GRAVITY * (gy - sy))) / GRAVITY;
+      a.vx = (tx - sx) / tFall;
+      a.landX = tx;
+      a.bounced = false;
+      Audio8.sfx('throw');
+    } else if (type === 'neve') {
+      a.art = snowArt;
+      a.vy = 85 * sp;
+      Audio8.sfx('throw');
+    } else if (type === 'xarope') {
+      a.art = syrupArt;
+      a.vy = 75 * sp;
+      Audio8.sfx('goo');
+    } else if (type === 'esteto') {
+      // Vai girando até perto do Gio e volta, como um bumerangue
+      a.art = stethArt;
+      a.sx = sx;
+      a.sy = sy;
+      a.tx = clamp(player.x + SPRITE / 2 + (Math.random() - 0.5) * 60, 16, W - 16);
+      a.ty = PLAYER_Y + 22;
+      a.dur = 2.8 / Math.sqrt(sp);
+      Audio8.sfx('whoosh');
+    }
+    attacks.push(a);
+  }
+
+  function takeHit(text) {
+    lives--;
+    invuln = 1.5;
+    shake = 0.3;
+    addPopup(text, '#ff3b3b');
+    Audio8.sfx('hit');
+    if (navigator.vibrate) navigator.vibrate(120);
+    if (lives <= 0) { state = 'over'; showEnd(false); return true; }
+    return false;
+  }
+
+  function shatter(a) {
+    burst(a.x, a.y, ['#ffffff', '#ffd700', a.art === ornArts[0] ? '#e8283c' : '#3a8bff'], 14, 70);
+    Audio8.sfx('clink');
+  }
+
+  function updateAttacks(dt) {
+    const hb = hitbox();
+    for (let i = attacks.length - 1; i >= 0; i--) {
+      const a = attacks[i];
+      a.t += dt;
+      let gone = false;
+
+      if (a.type === 'enfeite') {
+        a.vy += GRAVITY * dt;
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+        if (a.x < 10 || a.x > W - 10) { a.x = clamp(a.x, 10, W - 10); a.vx = -a.vx; }
+        const gy = FLOOR_Y - a.h / 2;
+        if (a.y >= gy && a.vy > 0) {
+          a.y = gy;
+          if (!a.bounced) {
+            a.bounced = true;
+            a.vy = -a.vy * 0.55;
+            a.landX = reflectX(a.x + a.vx * ((2 * -a.vy) / GRAVITY));
+            Audio8.sfx('clink');
+          } else {
+            shatter(a);
+            gone = true;
+          }
+        }
+      } else if (a.type === 'neve' || a.type === 'xarope') {
+        a.y += a.vy * dt;
+        a.rot += dt * (a.type === 'neve' ? 5 : 0);
+        if (a.y >= FLOOR_Y - a.h / 2) {
+          gone = true;
+          if (a.type === 'xarope') puddles.push({ x: a.x, t: 1.2 });
+          else burst(a.x, FLOOR_Y - 4, ['#ffffff', '#cfe0ff'], 10, 50);
+        }
+      } else if (a.type === 'esteto') {
+        const u = a.t / a.dur;
+        const p = Math.sin(Math.PI * Math.min(u, 1));
+        a.x = a.sx + (a.tx - a.sx) * p + Math.sin(2 * Math.PI * u) * 30;
+        a.y = a.sy + (a.ty - a.sy) * p;
+        a.rot += dt * 10;
+        if (u >= 1) gone = true;
+      }
+
+      // Colisão com folga (caixa menor que o desenho)
+      if (!gone && overlap(hb, a.x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w - 6, a.h - 6)) {
+        if (a.type === 'neve') {
+          slipTimer = SLIP_TIME;
+          player.vx = (player.x + SPRITE / 2 < a.x ? -1 : 1) * 160;
+          burst(a.x, a.y, ['#ffffff', '#cfe0ff'], 16, 70);
+          addPopup('ESCORREGOU!', '#9ad8ff');
+          Audio8.sfx('slip');
+          gone = true;
+        } else if (a.type === 'xarope') {
+          slowTimer = SLOW_TIME;
+          burst(a.x, a.y, ['#ff4fa3', '#ffc0e0', '#b0206a'], 16, 60);
+          addPopup('ECA! GOSMA!', '#ff7ce0');
+          Audio8.sfx('goo');
+          gone = true;
+        } else if (invuln <= 0) {
+          if (a.type === 'enfeite') shatter(a);
+          attacks.splice(i, 1);
+          if (takeHit(a.type === 'enfeite' ? 'AI! BOLADA!' : 'AI! QUE TONTURA!')) return;
+          continue;
+        }
+      }
+      if (gone) attacks.splice(i, 1);
+    }
+  }
+
   function movePlayer(dt) {
-    // Gio Noel segue o dedo só na horizontal; enjoado, fica lento
-    const maxV = (sickTimer > 0 ? SPEED_SICK : SPEED_NORMAL) * dt;
+    // Escorregando: quase sem atrito, ele passa do ponto e desliza
+    if (slipTimer > 0) {
+      player.vx += clamp((player.targetX - player.x) * 3, -260, 260) * dt;
+      player.vx *= Math.pow(0.6, dt);
+      player.x += player.vx * dt;
+      if (player.x < 0) { player.x = 0; player.vx = Math.abs(player.vx) * 0.5; }
+      if (player.x > W - SPRITE) { player.x = W - SPRITE; player.vx = -Math.abs(player.vx) * 0.5; }
+      return;
+    }
+    player.vx = 0;
+    // Gio Noel segue o dedo só na horizontal; enjoado ou com gosma, fica lento
+    const maxV = (sickTimer > 0 || slowTimer > 0 ? SPEED_SICK : SPEED_NORMAL) * dt;
     const dx = (player.targetX - player.x) * (1 - Math.pow(0.0001, dt));
     player.x = clamp(player.x + clamp(dx, -maxV, maxV), 0, W - SPRITE);
   }
 
   function moveVillain(dt) {
+    if (villain.windup > 0) return; // para quieto enquanto avisa o ataque
     const v = (35 + Math.min(phaseTime, 20)) * PHASES[phase].speed;
     villain.x += villain.dir * v * dt;
     if (villain.x < 4) { villain.x = 4; villain.dir = 1; }
@@ -818,7 +1076,7 @@
     throwTimer -= dt;
     if (throwTimer <= 0) {
       throwCup();
-      if (phase === 3 && Math.random() < 0.2) setTimeout(() => state === 'playing' && throwCup(), 200);
+      if (phase === 3 && Math.random() < 0.1) setTimeout(() => state === 'playing' && throwCup(), 200);
       throwTimer = Math.max(P.throwEvery * 0.7, P.throwEvery - phaseTime * 0.01) * (0.8 + Math.random() * 0.4);
     }
 
@@ -829,7 +1087,29 @@
       foodTimer = P.foodEvery * (0.8 + Math.random() * 0.5);
     }
 
+    // Ataque especial da fase: aviso "!" e depois o lançamento
+    if (villain.windup > 0) {
+      villain.windup -= dt;
+      if (villain.windup <= 0) {
+        const list = PHASE_ATTACKS[phase];
+        launchAttack(list[attackCount++ % list.length]);
+      }
+    } else {
+      attackTimer -= dt;
+      if (attackTimer <= 0) {
+        villain.windup = WINDUP;
+        Audio8.sfx('warn');
+        attackTimer = ATTACK_EVERY[phase] * (0.85 + Math.random() * 0.3);
+      }
+    }
+
+    // Passou do tempo da fase: a força entra sozinha, para ninguém ficar preso
+    if (phaseTime > PHASE_DUR) power = Math.min(MAX_POWER, power + LATE_FILL * dt);
+    if (effPower() >= MAX_POWER) { startSpecial(); return; }
+
     updateGifts(dt);
+    updateAttacks(dt);
+    if (state !== 'playing') return;
 
     const hb = hitbox();
 
@@ -842,13 +1122,7 @@
 
       if (invuln <= 0 && overlap(hb, c.x, c.y, cupArt.width, cupArt.height)) {
         cups.splice(i, 1);
-        lives--;
-        invuln = 1.5;
-        shake = 0.3;
-        addPopup('AI! QUENTE!', '#ff3b3b');
-        Audio8.sfx('hit');
-        if (navigator.vibrate) navigator.vibrate(120);
-        if (lives <= 0) { state = 'over'; showEnd(false); return; }
+        if (takeHit('AI! QUENTE!')) return;
         continue;
       }
 
@@ -911,6 +1185,17 @@
     if (shake > 0) shake -= dt;
     if (goldTimer > 0) goldTimer -= dt;
     if (sickTimer > 0) sickTimer -= dt;
+    if (slipTimer > 0) slipTimer -= dt;
+    if (slowTimer > 0) slowTimer -= dt;
+    puddles.forEach((pd) => { pd.t -= dt; });
+    puddles = puddles.filter((pd) => pd.t > 0);
+    // Cristais de gelo (escorregando) e gotas de gosma (lento)
+    if (slipTimer > 0 && Math.random() < dt * 14) {
+      particles.push({ x: player.x + 8 + Math.random() * 32, y: FLOOR_Y - 2, vx: -player.vx * 0.2, vy: -20, t: 0.4, c: '#cfe0ff', s: 2, noGrav: true });
+    }
+    if (slowTimer > 0 && Math.random() < dt * 10) {
+      particles.push({ x: player.x + 10 + Math.random() * 28, y: player.y + 20 + Math.random() * 20, vx: 0, vy: 25, t: 0.6, c: '#ff4fa3', s: 2, noGrav: true });
+    }
 
     particles.forEach((p) => {
       p.x += p.vx * dt;
@@ -1045,6 +1330,59 @@
     }
   }
 
+  function drawShadow(x, w) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.fillRect(Math.round(x - w / 2), FLOOR_Y - 4, Math.round(w), 4);
+    ctx.fillRect(Math.round(x - w / 2 + 2), FLOOR_Y - 5, Math.round(w - 4), 6);
+    ctx.fillStyle = Math.floor(clock * 8) % 2 ? '#ff3b3b' : '#ffffff'; // contorno que pisca
+    ctx.fillRect(Math.round(x - w / 2) - 1, FLOOR_Y, Math.round(w) + 2, 1);
+  }
+
+  // Setinha vermelha piscando: "vai cair aqui"
+  function drawWarn(x) {
+    ctx.fillStyle = Math.floor(clock * 8) % 2 ? '#ffffff' : '#ff3b3b';
+    const y = FLOOR_Y - 16;
+    ctx.fillRect(Math.round(x) - 3, y, 7, 2);
+    ctx.fillRect(Math.round(x) - 2, y + 2, 5, 2);
+    ctx.fillRect(Math.round(x) - 1, y + 4, 3, 2);
+  }
+
+  function drawAttackShadows() {
+    puddles.forEach((pd) => {
+      ctx.globalAlpha = Math.min(1, pd.t * 2);
+      ctx.fillStyle = '#ff4fa3';
+      ctx.fillRect(Math.round(pd.x) - 10, FLOOR_Y - 3, 20, 3);
+      ctx.fillRect(Math.round(pd.x) - 6, FLOOR_Y - 4, 12, 5);
+      ctx.globalAlpha = 1;
+    });
+    attacks.forEach((a) => {
+      if (a.type === 'enfeite') drawShadow(a.landX, 16);
+      else if (a.type === 'neve' || a.type === 'xarope') drawShadow(a.x, 8 + 12 * clamp((a.y - VILLAIN_Y) / (FLOOR_Y - VILLAIN_Y), 0, 1));
+      else if (a.type === 'esteto' && a.t < a.dur / 2) drawShadow(a.tx, 18);
+    });
+  }
+
+  function drawAttacks() {
+    attacks.forEach((a) => {
+      ctx.save();
+      ctx.translate(Math.round(a.x), Math.round(a.y));
+      if (a.rot) ctx.rotate(Math.round(a.rot / (Math.PI / 2)) * (Math.PI / 2));
+      ctx.drawImage(a.art, -a.w / 2, -a.h / 2, a.w, a.h);
+      ctx.restore();
+      if (a.type === 'xarope') {
+        // Rastro de gosma
+        ctx.fillStyle = '#ff4fa3';
+        ctx.fillRect(Math.round(a.x) - 1, Math.round(a.y - a.h / 2) - 6, 2, 3);
+        ctx.fillRect(Math.round(a.x), Math.round(a.y - a.h / 2) - 12, 2, 3);
+      }
+    });
+    attacks.forEach((a) => {
+      if (a.type === 'enfeite') drawWarn(a.landX);
+      else if (a.type === 'neve' || a.type === 'xarope') drawWarn(a.x);
+      else if (a.type === 'esteto' && a.t < a.dur / 2) drawWarn(a.tx);
+    });
+  }
+
   // Linha grossa feita de quadradinhos (visual pixelado)
   function pixelLine(x0, y0, x1, y1, t, color) {
     ctx.fillStyle = color;
@@ -1081,14 +1419,24 @@
   }
 
   function drawPowerBar() {
-    const full = power >= MAX_POWER;
+    const cap = state === 'playing' || state === 'special' ? powerCap() : 0;
+    const eff = Math.min(power, cap);
+    const full = eff >= MAX_POWER;
     const bx = 48, by = 16, bw = W - bx - 26, bh = 10;
     drawText('FORÇA', 4, by + 1, full ? '#ffd700' : '#ffffff');
     ctx.fillStyle = '#fff';
     ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
     ctx.fillStyle = '#000';
     ctx.fillRect(bx, by, bw, bh);
-    const fw = Math.round((bw * power) / MAX_POWER);
+    // Parte que ainda não abriu (abre com o tempo da fase), com a força guardada
+    const cw = Math.round((bw * cap) / MAX_POWER);
+    ctx.fillStyle = '#2a2d45';
+    for (let x = bx + cw; x < bx + bw; x += 4) ctx.fillRect(x, by, 2, bh);
+    if (power > cap) {
+      ctx.fillStyle = '#806010';
+      ctx.fillRect(bx + cw, by + bh - 3, Math.round((bw * (power - cap)) / MAX_POWER), 3);
+    }
+    const fw = Math.round((bw * eff) / MAX_POWER);
     const flash = full && Math.floor(clock * 8) % 2 === 0;
     ctx.fillStyle = flash ? '#fff3a0' : '#ffb300';
     ctx.fillRect(bx, by, fw, bh);
@@ -1109,6 +1457,19 @@
       const vx = Math.round(villain.x + (state === 'special' && specialT >= BEAM_START ? (Math.random() - 0.5) * 4 : 0));
       ctx.drawImage(hit ? vilaoWhite : img.vilao, vx, Math.round(villain.y), SPRITE, SPRITE);
 
+      // Aviso de ataque: balão "!" ao lado do vilão
+      if (villain.windup > 0) {
+        const on = Math.floor(clock * 10) % 2 === 0;
+        const bx = Math.round(villain.x + SPRITE - 4);
+        const by = Math.round(villain.y + 2);
+        ctx.fillStyle = on ? '#ffffff' : '#ff3b3b';
+        ctx.fillRect(bx, by, 12, 14);
+        ctx.fillStyle = on ? '#ff3b3b' : '#ffffff';
+        ctx.fillRect(bx + 5, by + 2, 3, 7);
+        ctx.fillRect(bx + 5, by + 10, 3, 2);
+      }
+
+      drawAttackShadows();
       foods.forEach(drawFood);
       gifts.forEach(drawGift);
 
@@ -1132,11 +1493,16 @@
       if (!blink && lives > 0) {
         let sprite = img.gio;
         if (sickTimer > 0) sprite = gioGreen;
+        else if (slowTimer > 0) sprite = gioPink;
+        else if (slipTimer > 0) sprite = gioIce;
         else if (state === 'special' && specialT < BEAM_START) sprite = Math.floor(clock * 12) % 2 ? gioGold : img.gio;
         else if (goldTimer > 0 && Math.floor(goldTimer * 12) % 2 === 0) sprite = gioGold;
-        const wob = sickTimer > 0 ? Math.round(Math.sin(clock * 14)) : 0;
+        let wob = sickTimer > 0 ? Math.round(Math.sin(clock * 14)) : 0;
+        if (slipTimer > 0) wob = Math.round(Math.sin(clock * 22) * 2);
         ctx.drawImage(sprite, Math.round(player.x) + wob, Math.round(player.y), SPRITE, SPRITE);
       }
+
+      drawAttacks();
 
       if (state === 'special') drawBeam();
 

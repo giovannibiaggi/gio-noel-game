@@ -221,6 +221,28 @@ const Audio8 = (() => {
       case 'gift':
         [1047, 1568, 2093].forEach((f, i) => tone(f, t + i * 0.05, 0.09, 'triangle', 0.6, sfxBus));
         break;
+      case 'warn':
+        tone(660, t, 0.07, 'square', 0.25, sfxBus);
+        tone(880, t + 0.1, 0.07, 'square', 0.25, sfxBus);
+        break;
+      case 'throw':
+        tone(300, t, 0.15, 'square', 0.25, sfxBus, 600);
+        break;
+      case 'clink':
+        tone(2093, t, 0.06, 'triangle', 0.5, sfxBus);
+        tone(2637, t + 0.05, 0.1, 'triangle', 0.4, sfxBus);
+        break;
+      case 'slip':
+        tone(900, t, 0.45, 'square', 0.25, sfxBus, 200);
+        break;
+      case 'goo':
+        tone(180, t, 0.35, 'sawtooth', 0.3, sfxBus, 70);
+        noise(t, 0.25, 0.3, 'lowpass', 500, sfxBus);
+        break;
+      case 'whoosh':
+        noise(t, 0.5, 0.35, 'bandpass', 1500, sfxBus);
+        tone(400, t, 0.4, 'triangle', 0.2, sfxBus, 900);
+        break;
       default:
     }
   }
