@@ -6,7 +6,7 @@
 
   // ===== DURAÇÃO DO JOGO, em minutos =====
   // 1 para testes, 2.5 para a versão final. É a única variável a mudar.
-  const DURACAO_JOGO_MIN = 1;
+  const DURACAO_JOGO_MIN = 2.5;
 
   // Resolução lógica (pixel art); o canvas é ampliado por CSS sem suavização.
   const W = 216;
