@@ -210,6 +210,17 @@ const Audio8 = (() => {
         noise(t, 0.6, 0.9, 'lowpass', 900, sfxBus);
         kick(t, sfxBus);
         break;
+      case 'ze':
+        tone(880, t, 0.12, 'square', 0.25, sfxBus, 1320);
+        tone(1320, t + 0.13, 0.12, 'square', 0.25, sfxBus, 1760);
+        break;
+      case 'paint':
+        [0, 0.08, 0.16].forEach((d) => noise(t + d, 0.12, 0.5, 'bandpass', 900 + d * 4000, sfxBus));
+        [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, t + 0.1 + i * 0.05, 0.08, 'triangle', 0.6, sfxBus));
+        break;
+      case 'gift':
+        [1047, 1568, 2093].forEach((f, i) => tone(f, t + i * 0.05, 0.09, 'triangle', 0.6, sfxBus));
+        break;
       default:
     }
   }
