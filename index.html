@@ -14,7 +14,13 @@
 </head>
 <body>
   <div id="app">
-    <canvas id="game" width="216" height="384"></canvas>
+    <div id="stage">
+      <canvas id="game" width="216" height="384"></canvas>
+      <button id="mute-btn" type="button" aria-label="Ligar ou desligar o som">
+        <svg class="icon-on" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="4" width="2" height="3"/><rect x="3" y="3" width="1" height="5"/><rect x="4" y="2" width="1" height="7"/><rect x="5" y="1" width="1" height="9"/><rect x="7" y="4" width="1" height="3"/><rect x="9" y="2" width="1" height="7"/></svg>
+        <svg class="icon-off" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="4" width="2" height="3"/><rect x="3" y="3" width="1" height="5"/><rect x="4" y="2" width="1" height="7"/><rect x="5" y="1" width="1" height="9"/><rect x="7" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="8" y="4" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/></svg>
+      </button>
+    </div>
 
     <!-- Tela inicial -->
     <section id="start-screen" class="screen">
@@ -22,7 +28,7 @@
       <p class="sub">contra o</p>
       <h2>DOUTOR VARICOCELE</h2>
       <img src="assets/gio_noel.png" alt="Gio Noel" class="sprite-big">
-      <p class="story">O Doutor Varicocele quer acabar com o Natal! Ajude o Gio Noel a desviar dos copos de café.</p>
+      <p class="story">O Doutor Varicocele quer acabar com o Natal! Desvie dos copos de café, pegue comidas para encher a força e solte o raio. Três raios salvam o Natal!</p>
       <form id="name-form" autocomplete="off">
         <label for="player-name">Qual é o seu nome?</label>
         <input id="player-name" type="text" maxlength="12" placeholder="SEU NOME" required>
@@ -32,13 +38,17 @@
 
     <!-- Tela de fim -->
     <section id="end-screen" class="screen hidden">
-      <h1>FIM DE JOGO</h1>
-      <img src="assets/doutor_varicocele.png" alt="Doutor Varicocele" class="sprite-big">
+      <h1 id="end-title">FIM DE JOGO</h1>
+      <div class="end-sprites">
+        <img id="end-img" src="assets/doutor_varicocele.png" alt="Doutor Varicocele" class="sprite-big">
+        <img id="end-duende" src="assets/ze_duende.png" alt="Zé Duende" class="sprite-big hidden">
+      </div>
       <p id="end-message" class="story"></p>
       <p id="end-score" class="score"></p>
       <button id="again-btn" type="button">JOGAR DE NOVO</button>
     </section>
   </div>
+  <script src="audio.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

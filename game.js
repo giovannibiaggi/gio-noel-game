@@ -1,4 +1,4 @@
-// Gio Noel contra o Doutor Varicocele — Etapas 1 e 2
+// Gio Noel contra o Doutor Varicocele — Etapas 1 a 3
 (() => {
   'use strict';
 
@@ -8,12 +8,22 @@
   const SPRITE = 48;
   const MAX_LIVES = 3;
   const PLAYER_Y = H - SPRITE - 16; // Gio Noel fica fixo perto da base
+  const VILLAIN_Y = 32;
   const MAX_POWER = 100;
   const SICK_TIME = 3;
   const SPEED_NORMAL = 420; // px/s
   const SPEED_SICK = 70;
 
+  // Fases: cada uma um pouco mais rápida, sem exagero (público infantil)
+  const PHASES = [
+    null,
+    { name: 'A SALA DE NATAL', speed: 1.0, throwEvery: 1.5, foodEvery: 1.5, ouch: 'AAAI! MEU CAFE!' },
+    { name: 'O TELHADO NEVANDO', speed: 1.2, throwEvery: 1.3, foodEvery: 1.35, ouch: 'NAAAO! VOLTO JA!' },
+    { name: 'O CONSULTORIO DO VILAO', speed: 1.4, throwEvery: 1.15, foodEvery: 1.2, ouch: 'ME RENDO!' },
+  ];
+
   const canvas = document.getElementById('game');
+  const stage = document.getElementById('stage');
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
@@ -22,10 +32,19 @@
   const nameForm = document.getElementById('name-form');
   const nameInput = document.getElementById('player-name');
   const againBtn = document.getElementById('again-btn');
+  const endTitle = document.getElementById('end-title');
+  const endImg = document.getElementById('end-img');
+  const endDuende = document.getElementById('end-duende');
   const endMessage = document.getElementById('end-message');
   const endScore = document.getElementById('end-score');
+  const muteBtn = document.getElementById('mute-btn');
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // Gerador pseudoaleatório fixo, para os cenários saírem sempre iguais
+  function seeded(seed) {
+    return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  }
 
   // ---------- Sprites ----------
   const loadImg = (src) => { const i = new Image(); i.src = src; return i; };
@@ -34,7 +53,7 @@
     vilao: loadImg('assets/doutor_varicocele.png'),
   };
 
-  // Versões coloridas do Gio Noel (dourado = força, verde = enjoado)
+  // Versões coloridas de um sprite (dourado = força, verde = enjoado, branco = atingido)
   function tinted(src, color, alpha) {
     const c = document.createElement('canvas');
     c.width = SPRITE;
@@ -56,6 +75,7 @@
   }
   const gioGold = tinted(img.gio, '#ffd700', 0.55);
   const gioGreen = tinted(img.gio, '#4cff3b', 0.55);
+  const vilaoWhite = tinted(img.vilao, '#ffffff', 0.85);
 
   // Pixel art a partir de texto: cada letra é uma cor, '.' é transparente.
   function pixelArt(rows, colors) {
@@ -157,7 +177,7 @@
   const FOOD_SCALE = 2;
   const FOOD_W = 10 * FOOD_SCALE;
   const FOOD_H = 12 * FOOD_SCALE;
-  const FOOD_TABLE = [['cachaca', 22], ['cerveja', 26], ['pudim', 26], ['arroz', 26]];
+  const FOOD_TABLE = [['cachaca', 24], ['cerveja', 26], ['pudim', 26], ['arroz', 24]];
 
   function randomFood() {
     let r = Math.random() * 100;
@@ -165,51 +185,249 @@
     return 'pudim';
   }
 
-  // Neve de fundo
-  const snow = Array.from({ length: 40 }, () => ({
-    x: Math.random() * W, y: Math.random() * H, v: 6 + Math.random() * 14, s: Math.random() < 0.3 ? 2 : 1,
-  }));
-
-  // ---------- Estado ----------
-  let state = 'menu'; // menu | playing | over
-  let playerName = '';
-  let player, villain, cups, foods, particles, popups;
-  let lives, dodged, elapsed, throwTimer, foodTimer, invuln, shake;
-  let power, goldTimer, sickTimer, specialTimer;
-  let lastTime = 0;
-
-  function resetGame() {
-    player = { x: W / 2 - SPRITE / 2, y: PLAYER_Y, targetX: W / 2 - SPRITE / 2 };
-    villain = { x: W / 2 - SPRITE / 2, y: 30, dir: 1, speed: 40 };
-    cups = [];
-    foods = [];
-    particles = [];
-    popups = [];
-    lives = MAX_LIVES;
-    dodged = 0;
-    elapsed = 0;
-    throwTimer = 1.2;
-    foodTimer = 2;
-    invuln = 0;
-    shake = 0;
-    power = 0;
-    goldTimer = 0;
-    sickTimer = 0;
-    specialTimer = 0;
+  // Engrenagem dourada da ponta do raio, desenhada pixel a pixel (gira)
+  const GEAR = 15;
+  const gearCanvas = document.createElement('canvas');
+  gearCanvas.width = GEAR;
+  gearCanvas.height = GEAR;
+  function paintGear(rot) {
+    const g = gearCanvas.getContext('2d');
+    g.clearRect(0, 0, GEAR, GEAR);
+    const c = (GEAR - 1) / 2;
+    const filled = (x, y) => {
+      const dx = x - c;
+      const dy = y - c;
+      const r = Math.hypot(dx, dy);
+      const a = Math.atan2(dy, dx);
+      return r <= 4.6 || (r <= 7 && Math.cos(8 * (a + rot)) > 0.25);
+    };
+    for (let y = 0; y < GEAR; y++) {
+      for (let x = 0; x < GEAR; x++) {
+        const r = Math.hypot(x - c, y - c);
+        if (filled(x, y)) {
+          g.fillStyle = r < 1.6 ? '#ffffff' : r < 3.2 ? '#ffd700' : '#ffb300';
+          if (r >= 1.6 && r < 2.6) g.fillStyle = '#7a1030'; // furo central bordô
+          g.fillRect(x, y, 1, 1);
+        } else if (filled(x + 1, y) || filled(x - 1, y) || filled(x, y + 1) || filled(x, y - 1)) {
+          g.fillStyle = '#7a1030'; // contorno bordô
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+    }
   }
 
-  // ---------- Escala do canvas ----------
+  // ---------- Cenários ----------
+  function makeBg(draw) {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    draw(g, (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, seeded(7));
+    return c;
+  }
+
+  // Fase 1: sala com árvore de Natal
+  const TREE = { cx: 36, top: 214, base: 340 };
+  const ornaments = [];
+  const bgSala = makeBg((g, R, rnd) => {
+    R(0, 0, W, H, '#3b1d2e');
+    for (let x = 0; x < W; x += 14) R(x, 0, 7, 300, '#43233a');
+    // Guirlanda no alto
+    for (let x = 0; x < W; x++) R(x, 33 + Math.round(Math.sin(x / 9) * 3), 1, 4, '#1f5c2e');
+    for (let x = 6; x < W; x += 18) R(x, 36 + Math.round(Math.sin(x / 9) * 3), 3, 3, '#c0182b');
+    // Janela com neve lá fora
+    R(140, 96, 58, 64, '#6b3b1e');
+    R(144, 100, 50, 56, '#0e1838');
+    R(168, 100, 2, 56, '#6b3b1e');
+    R(144, 126, 50, 2, '#6b3b1e');
+    R(144, 150, 50, 6, '#e8f0ff');
+    // Quadro
+    R(82, 116, 36, 28, '#c79a1a');
+    R(85, 119, 30, 22, '#1d4a6b');
+    R(85, 133, 30, 8, '#e8f0ff');
+    R(96, 125, 8, 8, '#2e9e3e');
+    // Rodapé e assoalho
+    R(0, 300, W, 52, '#2b1420');
+    R(0, 300, W, 3, '#6b3b1e');
+    R(0, 352, W, 32, '#5a3418');
+    for (let y = 352; y < H; y += 6) R(0, y, W, 1, '#4a2a12');
+    for (let y = 352, k = 0; y < H; y += 6, k++) for (let x = (k % 2) * 20; x < W; x += 40) R(x, y, 1, 6, '#4a2a12');
+    // Árvore de Natal (camadas de triângulos)
+    const tiers = [[TREE.top + 8, 30, 14], [TREE.top + 26, 38, 22], [TREE.top + 48, 44, 30], [TREE.top + 72, 54, 34]];
+    tiers.forEach(([y0, h, hw]) => {
+      for (let r = 0; r < h; r++) {
+        const w = Math.round(2 + hw * (r / h));
+        R(TREE.cx - w, y0 + r, w, 1, '#1f5c2e');
+        R(TREE.cx, y0 + r, w, 1, '#174a24');
+      }
+    });
+    R(TREE.cx - 4, TREE.base - 14, 8, 26, '#5a3418');
+    // Estrela
+    R(TREE.cx - 1, TREE.top + 1, 3, 9, '#ffd700');
+    R(TREE.cx - 4, TREE.top + 4, 9, 3, '#ffd700');
+    R(TREE.cx, TREE.top + 4, 1, 1, '#ffffff');
+    // Presentes
+    R(56, 336, 18, 16, '#c0182b'); R(64, 336, 3, 16, '#ffd700'); R(56, 342, 18, 3, '#ffd700');
+    R(4, 340, 14, 12, '#3a6ee8'); R(10, 340, 2, 12, '#ffffff');
+    // Posições das bolinhas (piscam no desenho animado)
+    for (let i = 0; i < 16; i++) {
+      const y = TREE.top + 16 + Math.floor(rnd() * 100);
+      const spread = 4 + ((y - TREE.top) / 120) * 28;
+      ornaments.push({ x: Math.round(TREE.cx + (rnd() * 2 - 1) * spread), y, k: i });
+    }
+  });
+  const windowSnow = Array.from({ length: 14 }, () => ({ x: Math.random() * 50, y: Math.random() * 50, v: 8 + Math.random() * 10 }));
+
+  // Fase 2: telhado nevando
+  const bgTelhado = makeBg((g, R, rnd) => {
+    R(0, 0, W, 120, '#0b1030');
+    R(0, 120, W, 100, '#111a45');
+    R(0, 220, W, 132, '#18245a');
+    for (let i = 0; i < 40; i++) R(Math.floor(rnd() * W), 30 + Math.floor(rnd() * 200), 1, 1, rnd() < 0.3 ? '#ffd23f' : '#cfd8ff');
+    // Lua
+    for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) if (x * x + y * y <= 144) R(166 + x, 104 + y, 1, 1, '#fff6cc');
+    R(160, 98, 4, 4, '#e8dca0'); R(170, 110, 5, 3, '#e8dca0'); R(172, 96, 2, 2, '#e8dca0');
+    // Casas ao longe
+    let x = -4;
+    while (x < W) {
+      const w = 26 + Math.floor(rnd() * 20);
+      const h = 34 + Math.floor(rnd() * 30);
+      const y = 300 - h;
+      R(x, y, w, h + 52, '#0a0f25');
+      for (let r = 0; r < 10; r++) R(x + r, y - 10 + r, w - r * 2, 1, '#0a0f25');
+      for (let wy = y + 8; wy < 290; wy += 12) for (let wx = x + 5; wx < x + w - 5; wx += 9) if (rnd() < 0.55) R(wx, wy, 3, 4, '#ffd23f');
+      R(x, y - 1, w, 2, '#e8f0ff');
+      x += w + 2;
+    }
+    // Chaminé
+    R(170, 306, 28, 46, '#7a3022');
+    for (let y = 310; y < 352; y += 6) R(170, y, 28, 1, '#4a1a12');
+    for (let y = 306, k = 0; y < 352; y += 6, k++) for (let bx = 170 + (k % 2) * 7; bx < 198; bx += 14) R(bx, y, 1, 6, '#4a1a12');
+    R(166, 300, 36, 7, '#5e1a12');
+    R(166, 298, 36, 3, '#ffffff');
+    // Telhado com telhas e neve
+    R(0, 352, W, 32, '#8a2a1e');
+    for (let y = 356; y < H; y += 7) {
+      for (let tx = ((y / 7) % 2) * 6; tx < W; tx += 12) { R(tx, y, 12, 1, '#5e1a12'); R(tx, y - 6, 1, 6, '#5e1a12'); }
+    }
+    R(0, 350, W, 5, '#ffffff');
+    for (let dx = 3; dx < W; dx += 11) R(dx, 355, 3, 2 + Math.floor(rnd() * 3), '#ffffff');
+  });
+
+  // Fase 3: consultório do vilão
+  const bgConsultorio = makeBg((g, R, rnd) => {
+    R(0, 0, W, H, '#24474d');
+    // Azulejos na metade de baixo
+    R(0, 250, W, 102, '#2e5a60');
+    for (let y = 250; y < 352; y += 10) R(0, y, W, 1, '#1f3d42');
+    for (let tx = 0; tx < W; tx += 10) R(tx, 250, 1, 102, '#1f3d42');
+    R(0, 248, W, 3, '#d8e8e8');
+    // Tabela de vista
+    R(148, 94, 52, 66, '#e8e8e8');
+    const rows = [[8, 4], [6, 5], [4, 6], [3, 7], [2, 8]]; // [tamanho da letra, quantidade]
+    let y = 99;
+    rows.forEach(([s, n]) => {
+      let x = 174 - Math.floor((n * (s + 2) - 2) / 2);
+      for (let i = 0; i < n; i++) { R(x, y, s, s, '#1a1a1a'); if (s > 3) R(x + 1 + Math.floor(rnd() * (s - 2)), y + 1, 1, s - 2, '#e8e8e8'); x += s + 2; }
+      y += s + 4;
+    });
+    // Diploma
+    R(14, 98, 44, 34, '#6b3b1e');
+    R(17, 101, 38, 28, '#f5e6c8');
+    for (let ly = 106; ly < 122; ly += 4) R(21, ly, 30, 1, '#8a7a60');
+    R(43, 120, 7, 7, '#c0182b');
+    // Cruz verde de clínica
+    R(102, 170, 12, 36, '#2e9e3e');
+    R(90, 182, 36, 12, '#2e9e3e');
+    // Prateleira com potes
+    R(10, 210, 64, 4, '#6b3b1e');
+    [[14, '#9fe8d0'], [28, '#ff9e9e'], [42, '#c7a8ff'], [56, '#ffe680']].forEach(([px, col]) => {
+      R(px, 196, 10, 14, col); R(px + 1, 193, 8, 3, '#d8dcff'); R(px + 2, 200, 2, 6, '#ffffff');
+    });
+    // Máquina de café do vilão
+    R(166, 280, 38, 72, '#555a66');
+    R(170, 284, 30, 16, '#3a3e48');
+    R(176, 300, 18, 6, '#2a2d36');
+    R(183, 306, 4, 6, '#2a2d36');
+    R(176, 328, 18, 4, '#3a3e48');
+    R(179, 318, 12, 10, '#ffffff'); R(180, 320, 10, 2, '#6b3b1e');
+    // Piso xadrez
+    for (let py = 352, k = 0; py < H; py += 8, k++) for (let px = 0, j = 0; px < W; px += 8, j++) R(px, py, 8, 8, (j + k) % 2 ? '#3e3e4e' : '#2a2a35');
+  });
+
+  const BACKGROUNDS = [null, bgSala, bgTelhado, bgConsultorio];
+
+  // Neve (forte no telhado)
+  const snow = Array.from({ length: 110 }, () => ({
+    x: Math.random() * W, y: Math.random() * H, v: 20 + Math.random() * 30, s: Math.random() < 0.3 ? 2 : 1, d: Math.random() * 6,
+  }));
+  const smoke = [];
+
+  // ---------- Estado ----------
+  // menu | intro (aviso da fase) | playing | special (raio) | over | win
+  let state = 'menu';
+  let playerName = '';
+  let phase = 1;
+  let player, villain, cups, foods, particles, popups;
+  let lives, dodged, totalTime, phaseTime, throwTimer, foodTimer, invuln, shake;
+  let power, goldTimer, sickTimer, introTimer, specialT, beamPts, beamJitter;
+  let lastTime = 0;
+  let clock = 0; // tempo geral para animações
+
+  function resetGame() {
+    phase = 1;
+    player = { x: W / 2 - SPRITE / 2, y: PLAYER_Y, targetX: W / 2 - SPRITE / 2 };
+    villain = { x: W / 2 - SPRITE / 2, y: VILLAIN_Y, dir: 1, vy: 0 };
+    particles = [];
+    popups = [];
+    dodged = 0;
+    totalTime = 0;
+    startPhase(1);
+  }
+
+  function startPhase(n) {
+    phase = n;
+    cups = [];
+    foods = [];
+    lives = MAX_LIVES; // vidas recarregadas a cada fase
+    power = 0;
+    phaseTime = 0;
+    throwTimer = 1.2;
+    foodTimer = 1.2;
+    invuln = 0;
+    shake = 0;
+    goldTimer = 0;
+    sickTimer = 0;
+    villain.y = -SPRITE; // o vilão desce na abertura da fase
+    villain.vy = 0;
+    introTimer = 2.2;
+    state = 'intro';
+    Audio8.setLevel(n);
+  }
+
+  // ---------- Escala ----------
   function resize() {
     const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
-    canvas.style.width = Math.floor(W * scale) + 'px';
-    canvas.style.height = Math.floor(H * scale) + 'px';
+    stage.style.width = Math.floor(W * scale) + 'px';
+    stage.style.height = Math.floor(H * scale) + 'px';
   }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
   resize();
 
+  // ---------- Áudio: começa no primeiro toque ----------
+  const unlockAudio = () => Audio8.unlock();
+  ['pointerdown', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, unlockAudio, { capture: true }));
+
+  muteBtn.classList.toggle('muted', Audio8.isMuted());
+  muteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    muteBtn.classList.toggle('muted', Audio8.toggleMute());
+  });
+
   // ---------- Controle por arrasto horizontal (relativo, o dedo não cobre o Gio) ----------
   let drag = null;
+  const canMove = () => state === 'playing' || state === 'intro' || state === 'special';
 
   function toLogicalX(e) {
     const r = canvas.getBoundingClientRect();
@@ -217,7 +435,7 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (state !== 'playing') return;
+    if (!canMove()) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, sx: toLogicalX(e), px: player.targetX };
@@ -234,7 +452,7 @@
   canvas.addEventListener('pointercancel', endDrag);
 
   // Evita rolagem/zoom da página durante o jogo (iOS)
-  document.addEventListener('touchmove', (e) => { if (state === 'playing') e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (canMove()) e.preventDefault(); }, { passive: false });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   // ---------- Telas ----------
@@ -253,18 +471,26 @@
   try { nameInput.value = localStorage.getItem('gioNoelNome') || ''; } catch (_) { /* sem storage */ }
 
   function startGame() {
+    Audio8.unlock();
+    Audio8.startMusic(1);
     resetGame();
     startScreen.classList.add('hidden');
     endScreen.classList.add('hidden');
-    state = 'playing';
   }
 
-  function gameOver() {
-    state = 'over';
+  function showEnd(win) {
     drag = null;
-    endMessage.textContent = `Não foi dessa vez, ${playerName}! O Doutor Varicocele ainda quer acabar com o Natal. Tente de novo!`;
-    endScore.textContent = `Copos desviados: ${dodged}\nTempo: ${Math.floor(elapsed)}s`;
+    endTitle.textContent = win ? 'VITORIA!' : 'FIM DE JOGO';
+    endTitle.style.color = win ? '#ffd700' : '';
+    endImg.src = win ? 'assets/gio_noel.png' : 'assets/doutor_varicocele.png';
+    endImg.alt = win ? 'Gio Noel' : 'Doutor Varicocele';
+    endDuende.classList.toggle('hidden', !win);
+    endMessage.textContent = win
+      ? `Parabéns, ${playerName}! O Doutor Varicocele foi vencido e o Natal está salvo! FELIZ NATAL!`
+      : `Não foi dessa vez, ${playerName}! O Doutor Varicocele ainda quer acabar com o Natal. Tente de novo!`;
+    endScore.textContent = `${win ? 'Fases: 3 de 3' : `Fase: ${phase} de 3`}\nCopos desviados: ${dodged}\nTempo: ${Math.floor(totalTime)}s`;
     endScore.style.whiteSpace = 'pre-line';
+    Audio8.jingle(win ? 'win' : 'lose');
     setTimeout(() => endScreen.classList.remove('hidden'), 600);
   }
 
@@ -274,7 +500,7 @@
 
   function addPopup(text, color, x = player.x + SPRITE / 2, y = player.y) {
     const stacked = popups.filter((p) => p.t > 0.6).length; // empilha textos simultâneos
-    popups.push({ x, y: y - stacked * 10, t: 1, text, color });
+    popups.push({ x, y: y - stacked * 10, t: 1.2, text, color });
   }
 
   function burst(x, y, colors, n, spread = 90) {
@@ -289,12 +515,13 @@
   }
 
   function throwCup() {
+    const P = PHASES[phase];
     const fromX = villain.x + SPRITE / 2 - cupArt.width / 2;
     const fromY = villain.y + SPRITE - 6;
     // Mira aproximada no Gio Noel, com um pouco de erro
     const aimX = player.x + SPRITE / 2 + (Math.random() - 0.5) * 60;
     const aimY = player.y + SPRITE / 2;
-    const speed = 85 + Math.min(elapsed * 2.5, 110) + Math.random() * 20;
+    const speed = (80 + Math.min(phaseTime * 1.2, 25) + Math.random() * 15) * P.speed;
     const dx = aimX - fromX;
     const dy = aimY - fromY;
     const len = Math.hypot(dx, dy) || 1;
@@ -305,8 +532,8 @@
     foods.push({
       type: randomFood(),
       x: 6 + Math.random() * (W - FOOD_W - 12),
-      y: -FOOD_H,
-      vy: 55 + Math.random() * 30 + Math.min(elapsed, 60) * 0.5,
+      y: 10,
+      vy: (50 + Math.random() * 20) * PHASES[phase].speed,
       sway: Math.random() * Math.PI * 2,
     });
   }
@@ -316,51 +543,137 @@
     const cx = f.x + FOOD_W / 2;
     const cy = f.y + FOOD_H / 2;
     if (def.good) {
-      const wasFull = power >= MAX_POWER;
       power = Math.min(MAX_POWER, power + def.power);
       goldTimer = 0.8;
       burst(cx, cy, ['#ffd700', '#fff3a0', '#ffb300', '#ffffff'], 18);
       addPopup(def.text, '#ffd700');
-      if (!wasFull && power >= MAX_POWER) {
-        specialTimer = 2;
-        burst(player.x + SPRITE / 2, player.y + SPRITE / 2, ['#ffd700', '#ffffff', '#ff3b3b', '#7cff6b'], 40, 140);
-        if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
-      }
+      Audio8.sfx('good');
+      if (power >= MAX_POWER) startSpecial();
     } else {
       sickTimer = SICK_TIME;
       burst(cx, cy, ['#4cff3b', '#2e9e3e', '#b6ff9e'], 14, 60);
       addPopup(def.text, '#4cff3b');
+      Audio8.sfx('bad');
     }
   }
 
-  function update(dt) {
-    elapsed += dt;
+  // Barra cheia: sequência do raio
+  function startSpecial() {
+    state = 'special';
+    specialT = 0;
+    sickTimer = 0;
+    beamPts = null;
+    beamJitter = 0;
+    // Copos e comidas viram faíscas: nada atrapalha o golpe
+    cups.forEach((c) => burst(c.x, c.y, ['#ffffff', '#ffd700'], 5, 40));
+    foods.forEach((f) => burst(f.x + FOOD_W / 2, f.y + FOOD_H / 2, ['#ffffff', '#ffd700'], 5, 40));
+    cups = [];
+    foods = [];
+    burst(player.x + SPRITE / 2, player.y + SPRITE / 2, ['#ffd700', '#ffffff', '#ff3b3b', '#7cff6b'], 40, 140);
+    Audio8.sfx('special');
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  }
 
+  const BEAM_START = 1.0;
+  const BEAM_END = 2.3;
+  const SPECIAL_END = 3.6;
+
+  function updateSpecial(dt) {
+    const prev = specialT;
+    specialT += dt;
+    const crossed = (t) => prev < t && specialT >= t;
+
+    if (crossed(BEAM_START)) Audio8.sfx('beam');
+    if (specialT >= BEAM_START && specialT < BEAM_END) {
+      shake = 0.05;
+      // Faíscas onde o raio acerta
+      if (Math.random() < dt * 40) {
+        burst(villain.x + SPRITE / 2, villain.y + SPRITE - 8, ['#ffffff', '#ffd700', '#7a1030'], 2, 80);
+      }
+      beamJitter -= dt;
+      if (beamJitter <= 0) { beamPts = makeBeam(); beamJitter = 0.05; }
+    }
+    if (specialT >= BEAM_START && specialT < BEAM_END) goldTimer = 0.2;
+
+    if (crossed(BEAM_END)) {
+      Audio8.sfx('boom');
+      shake = 0.5;
+      burst(villain.x + SPRITE / 2, villain.y + SPRITE / 2, ['#ffffff', '#ffd700', '#7a1030', '#ff3b3b'], 50, 160);
+      addPopup(PHASES[phase].ouch, '#ffffff', W / 2, villain.y + SPRITE + 6);
+      villain.vy = -40;
+      if (navigator.vibrate) navigator.vibrate(200);
+    }
+    if (specialT > BEAM_END) {
+      // Vilão foge voando para cima
+      villain.vy -= 260 * dt;
+      villain.y += villain.vy * dt;
+    }
+
+    if (crossed(SPECIAL_END)) {
+      if (phase < 3) {
+        startPhase(phase + 1);
+      } else {
+        state = 'win';
+        for (let i = 0; i < 6; i++) {
+          setTimeout(() => burst(20 + Math.random() * (W - 40), 60 + Math.random() * 200, ['#ff3b3b', '#7cff6b', '#ffd700', '#ffffff', '#3a6ee8'], 30, 120), i * 150);
+        }
+        setTimeout(() => showEnd(true), 900);
+      }
+    }
+  }
+
+  // Pontos do raio em zigue-zague, do Gio até o vilão
+  function makeBeam() {
+    const ax = player.x + SPRITE / 2;
+    const ay = player.y + 2;
+    const bx = villain.x + SPRITE / 2;
+    const by = villain.y + SPRITE - 6;
+    const n = 9;
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const nx = -(by - ay) / len;
+    const ny = (bx - ax) / len;
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const off = i === 0 || i === n ? 0 : (Math.random() * 2 - 1) * 6;
+      pts.push({ x: ax + (bx - ax) * t + nx * off, y: ay + (by - ay) * t + ny * off });
+    }
+    return pts;
+  }
+
+  function movePlayer(dt) {
     // Gio Noel segue o dedo só na horizontal; enjoado, fica lento
     const maxV = (sickTimer > 0 ? SPEED_SICK : SPEED_NORMAL) * dt;
     const dx = (player.targetX - player.x) * (1 - Math.pow(0.0001, dt));
     player.x = clamp(player.x + clamp(dx, -maxV, maxV), 0, W - SPRITE);
+  }
 
-    // Vilão anda de um lado para o outro, cada vez mais rápido
-    villain.speed = 40 + Math.min(elapsed * 1.5, 60);
-    villain.x += villain.dir * villain.speed * dt;
+  function moveVillain(dt) {
+    const v = (35 + Math.min(phaseTime, 20)) * PHASES[phase].speed;
+    villain.x += villain.dir * v * dt;
     if (villain.x < 4) { villain.x = 4; villain.dir = 1; }
     if (villain.x > W - SPRITE - 4) { villain.x = W - SPRITE - 4; villain.dir = -1; }
     if (Math.random() < dt * 0.4) villain.dir *= -1;
+  }
 
-    // Arremessos de café: intervalo diminui com o tempo
+  function updatePlaying(dt) {
+    const P = PHASES[phase];
+    phaseTime += dt;
+    moveVillain(dt);
+
+    // Arremessos de café
     throwTimer -= dt;
     if (throwTimer <= 0) {
       throwCup();
-      if (elapsed > 20 && Math.random() < 0.3) setTimeout(() => state === 'playing' && throwCup(), 180);
-      throwTimer = Math.max(0.45, 1.3 - elapsed * 0.02) * (0.7 + Math.random() * 0.6);
+      if (phase === 3 && Math.random() < 0.2) setTimeout(() => state === 'playing' && throwCup(), 200);
+      throwTimer = Math.max(P.throwEvery * 0.7, P.throwEvery - phaseTime * 0.01) * (0.8 + Math.random() * 0.4);
     }
 
     // Comidas caem do céu
     foodTimer -= dt;
     if (foodTimer <= 0) {
       dropFood();
-      foodTimer = 1.4 + Math.random() * 1.2;
+      foodTimer = P.foodEvery * (0.8 + Math.random() * 0.5);
     }
 
     const hb = hitbox();
@@ -378,8 +691,9 @@
         invuln = 1.5;
         shake = 0.3;
         addPopup('AI! QUENTE!', '#ff3b3b');
+        Audio8.sfx('hit');
         if (navigator.vibrate) navigator.vibrate(120);
-        if (lives <= 0) { gameOver(); return; }
+        if (lives <= 0) { state = 'over'; showEnd(false); return; }
         continue;
       }
 
@@ -399,9 +713,27 @@
       if (overlap(catchBox, fx, f.y, FOOD_W, FOOD_H)) {
         foods.splice(i, 1);
         eat({ ...f, x: fx });
+        if (state !== 'playing') return;
         continue;
       }
       if (f.y > H) foods.splice(i, 1);
+    }
+  }
+
+  function update(dt) {
+    clock += dt;
+    if (state === 'menu' || state === 'over') return;
+    totalTime += dt;
+    movePlayer(dt);
+
+    if (state === 'intro') {
+      villain.y = Math.min(VILLAIN_Y, villain.y + 60 * dt);
+      introTimer -= dt;
+      if (introTimer <= 0) state = 'playing';
+    } else if (state === 'playing') {
+      updatePlaying(dt);
+    } else if (state === 'special') {
+      updateSpecial(dt);
     }
 
     // Brilho dourado em volta do Gio enquanto está "turbinado"
@@ -423,7 +755,6 @@
     if (shake > 0) shake -= dt;
     if (goldTimer > 0) goldTimer -= dt;
     if (sickTimer > 0) sickTimer -= dt;
-    if (specialTimer > 0) specialTimer -= dt;
 
     particles.forEach((p) => {
       p.x += p.vx * dt;
@@ -432,15 +763,25 @@
       p.t -= dt;
     });
     particles = particles.filter((p) => p.t > 0);
-    popups.forEach((p) => { p.t -= dt; p.y -= 20 * dt; });
+    popups.forEach((p) => { p.t -= dt; p.y -= 16 * dt; });
     popups = popups.filter((p) => p.t > 0);
   }
 
-  function updateSnow(dt) {
+  function updateScenery(dt) {
     snow.forEach((f) => {
       f.y += f.v * dt;
+      f.d += dt * 2;
       if (f.y > H) { f.y = -2; f.x = Math.random() * W; }
     });
+    windowSnow.forEach((f) => {
+      f.y += f.v * dt;
+      if (f.y > 50) { f.y = 0; f.x = Math.random() * 50; }
+    });
+    if (phase === 2) {
+      if (Math.random() < dt * 4) smoke.push({ x: 180 + Math.random() * 8, y: 296, t: 2.5, s: 3 });
+    }
+    smoke.forEach((s) => { s.y -= 14 * dt; s.x -= 6 * dt; s.t -= dt; s.s += dt * 2; });
+    for (let i = smoke.length - 1; i >= 0; i--) if (smoke[i].t <= 0 || phase !== 2) smoke.splice(i, 1);
   }
 
   // ---------- Desenho ----------
@@ -460,11 +801,34 @@
     rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'x') ctx.fillRect(x + i, y + j, 1, 1); }));
   }
 
+  function drawScenery() {
+    ctx.drawImage(BACKGROUNDS[phase], 0, 0);
+    if (phase === 1) {
+      ctx.fillStyle = '#ffffff';
+      windowSnow.forEach((f) => ctx.fillRect(Math.round(144 + f.x), Math.round(100 + f.y), 1, 1));
+      const colors = ['#ff3b3b', '#ffd700', '#3a9bff', '#ff7ce0'];
+      ornaments.forEach((o) => {
+        const on = Math.floor(clock * 3 + o.k) % 3 !== 0;
+        ctx.fillStyle = on ? colors[o.k % colors.length] : '#0e2e16';
+        ctx.fillRect(o.x, o.y, 3, 3);
+      });
+    } else if (phase === 2) {
+      ctx.fillStyle = 'rgba(200, 200, 215, 0.6)';
+      smoke.forEach((s) => ctx.fillRect(Math.round(s.x), Math.round(s.y), Math.round(s.s), Math.round(s.s)));
+      ctx.fillStyle = '#ffffff';
+      snow.forEach((f) => ctx.fillRect(Math.round(f.x + Math.sin(f.d) * 2), Math.round(f.y), f.s, f.s));
+    } else if (phase === 3) {
+      // Luzinha da máquina de café piscando
+      ctx.fillStyle = Math.floor(clock * 2) % 2 ? '#ff3b3b' : '#5e1a12';
+      ctx.fillRect(196, 288, 3, 3);
+    }
+  }
+
   function drawFood(f) {
     const def = FOOD[f.type];
     const x = Math.round(f.x + Math.sin(f.sway) * 3);
     const y = Math.round(f.y);
-    const blink = Math.floor(elapsed * 6 + f.sway) % 2 === 0;
+    const blink = Math.floor(clock * 6 + f.sway) % 2 === 0;
     if (def.good) {
       // Estrelinhas douradas piscando = item bom
       ctx.fillStyle = blink ? '#ffd700' : '#fff3a0';
@@ -483,16 +847,51 @@
     ctx.drawImage(def.art, x, y, FOOD_W, FOOD_H);
   }
 
+  // Linha grossa feita de quadradinhos (visual pixelado)
+  function pixelLine(x0, y0, x1, y1, t, color) {
+    ctx.fillStyle = color;
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + ((x1 - x0) * i) / n;
+      const y = y0 + ((y1 - y0) * i) / n;
+      ctx.fillRect(Math.round(x - t / 2), Math.round(y - t / 2), t, t);
+    }
+  }
+
+  function drawBeam() {
+    if (!beamPts || specialT < BEAM_START || specialT >= BEAM_END) return;
+    const grow = clamp((specialT - BEAM_START) / 0.15, 0, 1);
+    const last = beamPts.length - 1;
+    const upto = grow * last;
+    const layers = [[11, Math.floor(clock * 20) % 2 ? '#7a1030' : '#5a0820'], [6, '#ffd700'], [2, '#ffffff']];
+    let tip = beamPts[0];
+    layers.forEach(([t, col]) => {
+      for (let i = 0; i < last && i < upto; i++) {
+        const a = beamPts[i];
+        const b = beamPts[i + 1];
+        const f = Math.min(1, upto - i);
+        const bx = a.x + (b.x - a.x) * f;
+        const by = a.y + (b.y - a.y) * f;
+        pixelLine(a.x, a.y, bx, by, t, col);
+        tip = { x: bx, y: by };
+      }
+    });
+    // Engrenagem na ponta do raio
+    paintGear(clock * 6);
+    const gs = GEAR * 2;
+    ctx.drawImage(gearCanvas, Math.round(tip.x - gs / 2), Math.round(tip.y - gs / 2), gs, gs);
+  }
+
   function drawPowerBar() {
     const full = power >= MAX_POWER;
-    const bx = 48, by = 16, bw = W - bx - 4, bh = 10;
+    const bx = 48, by = 16, bw = W - bx - 26, bh = 10;
     drawText('FORÇA', 4, by + 1, full ? '#ffd700' : '#ffffff');
     ctx.fillStyle = '#fff';
     ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
     ctx.fillStyle = '#000';
     ctx.fillRect(bx, by, bw, bh);
     const fw = Math.round((bw * power) / MAX_POWER);
-    const flash = full && Math.floor(elapsed * 8) % 2 === 0;
+    const flash = full && Math.floor(clock * 8) % 2 === 0;
     ctx.fillStyle = flash ? '#fff3a0' : '#ffb300';
     ctx.fillRect(bx, by, fw, bh);
     ctx.fillStyle = flash ? '#ffffff' : '#ffd700';
@@ -504,20 +903,13 @@
     ctx.save();
     if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 4), Math.round((Math.random() - 0.5) * 4));
 
-    // Fundo
-    ctx.fillStyle = '#14193d';
-    ctx.fillRect(-4, -4, W + 8, H + 8);
-    ctx.fillStyle = '#fff';
-    snow.forEach((f) => ctx.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s));
-    // Chão de neve
-    ctx.fillStyle = '#e8f0ff';
-    ctx.fillRect(-4, H - 10, W + 8, 14);
-    ctx.fillStyle = '#b8c8ee';
-    for (let x = 0; x < W; x += 8) ctx.fillRect(x, H - 10, 4, 2);
+    drawScenery();
 
     if (state !== 'menu') {
-      // Vilão
-      ctx.drawImage(img.vilao, Math.round(villain.x), Math.round(villain.y), SPRITE, SPRITE);
+      // Vilão (pisca em branco quando é atingido pelo raio)
+      const hit = state === 'special' && specialT >= BEAM_START && Math.floor(clock * 16) % 2 === 0;
+      const vx = Math.round(villain.x + (state === 'special' && specialT >= BEAM_START ? (Math.random() - 0.5) * 4 : 0));
+      ctx.drawImage(hit ? vilaoWhite : img.vilao, vx, Math.round(villain.y), SPRITE, SPRITE);
 
       foods.forEach(drawFood);
 
@@ -533,26 +925,37 @@
       // Gio Noel (pisca quando está invulnerável; verde se enjoado; dourado se turbinado)
       const blink = invuln > 0 && Math.floor(invuln * 10) % 2 === 0;
       if (!blink && lives > 0) {
-        const px = Math.round(player.x);
-        const py = Math.round(player.y);
         let sprite = img.gio;
         if (sickTimer > 0) sprite = gioGreen;
+        else if (state === 'special' && specialT < BEAM_START) sprite = Math.floor(clock * 12) % 2 ? gioGold : img.gio;
         else if (goldTimer > 0 && Math.floor(goldTimer * 12) % 2 === 0) sprite = gioGold;
-        // Enjoado: balança de leve
-        const wob = sickTimer > 0 ? Math.round(Math.sin(elapsed * 14)) : 0;
-        ctx.drawImage(sprite, px + wob, py, SPRITE, SPRITE);
+        const wob = sickTimer > 0 ? Math.round(Math.sin(clock * 14)) : 0;
+        ctx.drawImage(sprite, Math.round(player.x) + wob, Math.round(player.y), SPRITE, SPRITE);
       }
+
+      if (state === 'special') drawBeam();
 
       particles.forEach((p) => {
         ctx.fillStyle = p.c;
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
       });
 
-      popups.forEach((p) => drawText(p.text, Math.round(clamp(p.x, 64, W - 64)), Math.round(p.y), p.color, 8, 'center'));
+      popups.forEach((p) => drawText(p.text, Math.round(clamp(p.x, 72, W - 72)), Math.round(p.y), p.color, 8, 'center'));
 
-      // Aviso grande quando a barra enche
-      if (specialTimer > 0 && Math.floor(specialTimer * 8) % 2 === 0) {
+      // Aviso grande no início do golpe
+      if (state === 'special' && specialT < BEAM_START && Math.floor(specialT * 8) % 2 === 0) {
         drawText('ESPECIAL!', W / 2, H / 2 - 20, '#ffd700', 16, 'center');
+      }
+
+      // Abertura da fase
+      if (state === 'intro') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillRect(0, H / 2 - 34, W, 58);
+        ctx.fillStyle = '#c0182b';
+        ctx.fillRect(0, H / 2 - 34, W, 2);
+        ctx.fillRect(0, H / 2 + 22, W, 2);
+        drawText(`FASE ${phase}`, W / 2, H / 2 - 24, '#ffd700', 16, 'center');
+        drawText(PHASES[phase].name, W / 2, H / 2 + 2, '#ffffff', 8, 'center');
       }
     }
     ctx.restore();
@@ -562,8 +965,8 @@
       ctx.fillStyle = 'rgba(11, 15, 42, 0.85)';
       ctx.fillRect(0, 0, W, 29);
       for (let i = 0; i < MAX_LIVES; i++) drawHeart(4 + i * 10, 4, i < lives);
-      drawText(playerName, W / 2, 3, '#ffd23f', 8, 'center');
-      drawText(String(dodged), W - 4, 3, '#7cff6b', 8, 'right');
+      drawText(playerName, W / 2 - 8, 3, '#ffd23f', 8, 'center');
+      drawText(String(dodged), W - 28, 3, '#7cff6b', 8, 'right');
       drawPowerBar();
     }
   }
@@ -572,12 +975,13 @@
   function loop(t) {
     const dt = Math.min((t - lastTime) / 1000 || 0, 0.05);
     lastTime = t;
-    updateSnow(dt);
-    if (state === 'playing') update(dt);
+    updateScenery(dt);
+    update(dt);
     draw();
     requestAnimationFrame(loop);
   }
 
   resetGame();
+  state = 'menu';
   requestAnimationFrame(loop);
 })();
