@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0f2a">
+  <title>Gio Noel contra o Doutor Varicocele</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" width="216" height="384"></canvas>
+
+    <!-- Tela inicial -->
+    <section id="start-screen" class="screen">
+      <h1>GIO NOEL</h1>
+      <p class="sub">contra o</p>
+      <h2>DOUTOR VARICOCELE</h2>
+      <img src="assets/gio_noel.png" alt="Gio Noel" class="sprite-big">
+      <p class="story">O Doutor Varicocele quer acabar com o Natal! Ajude o Gio Noel a desviar dos copos de café.</p>
+      <form id="name-form" autocomplete="off">
+        <label for="player-name">Qual é o seu nome?</label>
+        <input id="player-name" type="text" maxlength="12" placeholder="SEU NOME" required>
+        <button type="submit">JOGAR</button>
+      </form>
+    </section>
+
+    <!-- Tela de fim -->
+    <section id="end-screen" class="screen hidden">
+      <h1>FIM DE JOGO</h1>
+      <img src="assets/doutor_varicocele.png" alt="Doutor Varicocele" class="sprite-big">
+      <p id="end-message" class="story"></p>
+      <p id="end-score" class="score"></p>
+      <button id="again-btn" type="button">JOGAR DE NOVO</button>
+    </section>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

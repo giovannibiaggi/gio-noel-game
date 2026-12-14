@@ -1,0 +1,90 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #0b0f2a;
+  color: #fff;
+  font-family: "Press Start 2P", monospace;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+  background: #14193d;
+  box-shadow: 0 0 0 4px #fff, 0 0 0 8px #c0182b;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  text-align: center;
+  background: rgba(11, 15, 42, 0.92);
+}
+.hidden { display: none; }
+
+h1 { font-size: 26px; color: #ff3b3b; text-shadow: 3px 3px 0 #fff; line-height: 1.3; }
+h2 { font-size: 15px; color: #7cff6b; text-shadow: 2px 2px 0 #000; line-height: 1.4; }
+.sub { font-size: 10px; color: #ccc; }
+.story { font-size: 10px; line-height: 1.8; max-width: 320px; color: #e8e8ff; }
+.score { font-size: 13px; color: #ffd23f; line-height: 1.6; }
+
+.sprite-big {
+  width: 144px; height: 144px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+form { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; max-width: 300px; }
+label { font-size: 11px; color: #ffd23f; }
+
+input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 16px; /* 16px evita zoom automático no iOS */
+  text-align: center;
+  text-transform: uppercase;
+  padding: 12px;
+  border: 4px solid #fff;
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+input:focus { border-color: #7cff6b; }
+
+button {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 14px 22px;
+  border: 4px solid #fff;
+  border-radius: 0;
+  background: #c0182b;
+  color: #fff;
+  box-shadow: 4px 4px 0 #000;
+  cursor: pointer;
+}
+button:active { transform: translate(4px, 4px); box-shadow: none; }
