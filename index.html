@@ -3,14 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
+  <title>Gio Noel salva o Natal</title>
+  <meta name="description" content="Jogo de Natal em 8 bits: ajude o Gio Noel a vencer o Doutor Varicocele.">
   <meta name="theme-color" content="#0b0f2a">
-  <title>Gio Noel contra o Doutor Varicocele</title>
-  <meta name="claude:search" content="Jogo de Natal em pixel art 8 bits para celular. Arraste o dedo para mover o Gio Noel, desvie dos copos de café do Doutor Varicocele, pegue comidas para encher a barra de força e solte um raio. Três fases, música chiptune de Jingle Bells e um duende pintor que transforma tudo em presentes.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gio Noel">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="preload" href="assets/fonts/jersey10.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,21 +24,18 @@
         <svg class="icon-on" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="4" width="2" height="3"/><rect x="3" y="3" width="1" height="5"/><rect x="4" y="2" width="1" height="7"/><rect x="5" y="1" width="1" height="9"/><rect x="7" y="4" width="1" height="3"/><rect x="9" y="2" width="1" height="7"/></svg>
         <svg class="icon-off" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="4" width="2" height="3"/><rect x="3" y="3" width="1" height="5"/><rect x="4" y="2" width="1" height="7"/><rect x="5" y="1" width="1" height="9"/><rect x="7" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="8" y="4" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/></svg>
       </button>
-    </div>
 
-    <!-- Tela inicial -->
-    <section id="start-screen" class="screen">
-      <h1>GIO NOEL</h1>
-      <p class="sub">contra o</p>
-      <h2>DOUTOR VARICOCELE</h2>
-      <img src="assets/gio_noel.png" alt="Gio Noel" class="sprite-big">
-      <p class="story">O Doutor Varicocele quer acabar com o Natal! Desvie dos copos de café, pegue comidas para encher a força e solte o raio. Três raios salvam o Natal! Quando o Zé Duende jogar tinta, pegue os presentes!</p>
-      <form id="name-form" autocomplete="off">
-        <label for="player-name">Qual é o seu nome?</label>
-        <input id="player-name" type="text" maxlength="12" placeholder="SEU NOME" required>
-        <button type="submit">JOGAR</button>
-      </form>
-    </section>
+      <!-- Capa: o cenário é desenhado no canvas; aqui só o campo de nome -->
+      <section id="start-screen">
+        <form id="name-form" autocomplete="off">
+          <label for="player-name">Qual é o seu nome?</label>
+          <div class="row">
+            <input id="player-name" type="text" maxlength="12" placeholder="SEU NOME" required>
+            <button type="submit">JOGAR</button>
+          </div>
+        </form>
+      </section>
+    </div>
 
     <!-- Tela de fim -->
     <section id="end-screen" class="screen hidden">

@@ -34,15 +34,21 @@
   // Fases: cada uma um pouco mais rápida, sem exagero (público infantil)
   const PHASES = [
     null,
-    { name: 'A SALA DE NATAL', speed: 1.0, throwEvery: 1.8, foodEvery: 1.5, ouch: 'AAAI! MEU CAFE!' },
-    { name: 'O TELHADO NEVANDO', speed: 1.2, throwEvery: 1.6, foodEvery: 1.35, ouch: 'NAAAO! VOLTO JA!' },
-    { name: 'O CONSULTORIO DO VILAO', speed: 1.4, throwEvery: 1.45, foodEvery: 1.2, ouch: 'ME RENDO!' },
+    { name: 'A SALA DE NATAL', speed: 1.0, throwEvery: 1.8, foodEvery: 1.5, ouch: 'AAAI! MEU CAFÉ!' },
+    { name: 'O TELHADO NEVANDO', speed: 1.2, throwEvery: 1.6, foodEvery: 1.35, ouch: 'NÃÃÃO! VOLTO JÁ!' },
+    { name: 'O CONSULTÓRIO DO VILÃO', speed: 1.4, throwEvery: 1.45, foodEvery: 1.2, ouch: 'ME RENDO!' },
   ];
 
   const canvas = document.getElementById('game');
   const stage = document.getElementById('stage');
+  // O canvas desenha em 2x: o cenário continua em blocos de 1 px lógico,
+  // mas o texto fica nítido e com acentos
+  const RES = 2;
+  canvas.width = W * RES;
+  canvas.height = H * RES;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(RES, 0, 0, RES, 0, 0);
 
   const startScreen = document.getElementById('start-screen');
   const endScreen = document.getElementById('end-screen');
@@ -283,7 +289,7 @@
     enfeite: { name: 'BOLA DE ENFEITE!', color: '#ff6b6b', size: [20, 24] },
     neve: { name: 'BOLA DE NEVE!', color: '#cfe0ff', size: [20, 20] },
     xarope: { name: 'XAROPE GOSMENTO!', color: '#ff7ce0', size: [20, 24] },
-    esteto: { name: 'ESTETOSCOPIO!', color: '#ffffff', size: [24, 24] },
+    esteto: { name: 'ESTETOSCÓPIO!', color: '#ffffff', size: [24, 24] },
   };
   const PHASE_ATTACKS = [null, ['enfeite'], ['neve'], ['xarope', 'esteto']];
   const ATTACK_EVERY = [0, 4.2, 3.8, 3.4];
@@ -463,6 +469,150 @@
 
   const BACKGROUNDS = [null, bgSala, bgTelhado, bgConsultorio];
 
+  // ---------- Capa: céu noturno, neve e uma casa iluminada ----------
+  const HOUSE = { x: 60, w: 96, eave: 138, apex: 100, base: 202 };
+  const coverBack = makeBg((g, R, rnd) => {
+    // Céu em faixas com pontilhado (dithering) entre elas
+    const bands = ['#05071a', '#0a0f2a', '#0f1740', '#162058', '#1e2b6e'];
+    bands.forEach((col, i) => R(0, i * 44, W, 44, col));
+    for (let i = 1; i < bands.length; i++) {
+      const y0 = i * 44 - 3;
+      for (let y = y0; y < y0 + 6; y++) for (let x = (y % 2); x < W; x += 2) R(x, y, 1, 1, (y < i * 44) ? bands[i] : bands[i - 1]);
+    }
+    R(0, 220, W, 20, '#1e2b6e');
+    // Estrelas
+    for (let i = 0; i < 60; i++) {
+      const x = Math.floor(rnd() * W);
+      const y = Math.floor(rnd() * 200);
+      if (rnd() < 0.15) { R(x - 1, y, 3, 1, '#cfd8ff'); R(x, y - 1, 1, 3, '#cfd8ff'); } else R(x, y, 1, 1, rnd() < 0.3 ? '#ffd23f' : '#ffffff');
+    }
+    // Lua
+    for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) if (x * x + y * y <= 100) R(30 + x, 104 + y, 1, 1, '#fff6cc');
+    R(25, 99, 4, 3, '#e8dca0'); R(33, 108, 4, 3, '#e8dca0'); R(34, 98, 2, 2, '#e8dca0');
+    // Morros de neve ao fundo
+    for (let x = 0; x < W; x++) {
+      const h1 = Math.round(Math.sin(x / 23) * 6 + Math.sin(x / 9) * 2);
+      R(x, 192 + h1, 1, 40, '#9fb4e0');
+    }
+    // Pinheiros nevados
+    const pine = (cx, base, h) => {
+      for (let r = 0; r < h; r++) {
+        const w = Math.round(1 + (r % 12) * 0.9 + r * 0.25);
+        R(cx - w, base - h + r, w * 2 + 1, 1, '#14402a');
+        if (r % 12 < 2) R(cx - w, base - h + r, w * 2 + 1, 1, '#e8f0ff');
+      }
+      R(cx - 2, base, 5, 6, '#4a2a12');
+    };
+    pine(18, 204, 62);
+    pine(200, 200, 54);
+    // Chão de neve
+    R(0, 202, W, H - 202, '#e8f0ff');
+    for (let x = 0; x < W; x++) R(x, 202 + Math.round(Math.sin(x / 13) * 2), 1, 3, '#ffffff');
+    for (let i = 0; i < 30; i++) R(Math.floor(rnd() * W), 210 + Math.floor(rnd() * 90), 6, 1, '#c8d8f0');
+    // Luz da porta na neve
+    for (let r = 0; r < 14; r++) R(HOUSE.x + 40 - r, HOUSE.base + r, 16 + r * 2, 1, r % 2 ? '#fff3c0' : '#fff8dc');
+  });
+
+  const coverHouse = makeBg((g, R) => {
+    const { x, w, eave, apex, base } = HOUSE;
+    // Chaminé
+    R(x + 66, apex + 6, 12, 30, '#7a3022');
+    for (let y = apex + 10; y < apex + 36; y += 5) R(x + 66, y, 12, 1, '#4a1a12');
+    R(x + 64, apex + 2, 16, 5, '#ffffff');
+    // Paredes de tijolo
+    R(x, eave, w, base - eave, '#8a3a2a');
+    for (let y = eave + 4, k = 0; y < base; y += 5, k++) {
+      R(x, y, w, 1, '#6a2a1e');
+      for (let bx = x + (k % 2) * 5; bx < x + w; bx += 10) R(bx, y - 4, 1, 4, '#6a2a1e');
+    }
+    // Telhado nevado (triângulo)
+    for (let y = apex; y <= eave + 4; y++) {
+      const half = Math.round(((y - apex) / (eave - apex)) * (w / 2 + 8));
+      R(x + w / 2 - half, y, half * 2, 1, y < eave - 2 ? '#ffffff' : '#c8d8f0');
+    }
+    for (let i = 0; i < 9; i++) R(x - 6 + i * 12, eave + 4, 4, 2 + (i % 3), '#ffffff');
+    // Janelas acesas com brilho
+    const win = (wx, wy) => {
+      R(wx - 2, wy - 2, 26, 24, '#b0603a');
+      R(wx, wy, 22, 20, '#3a1a10');
+      R(wx + 1, wy + 1, 20, 18, '#ffd24a');
+      R(wx + 1, wy + 1, 20, 4, '#fff3a0');
+      R(wx + 10, wy + 1, 2, 18, '#c79a1a');
+      R(wx + 1, wy + 9, 20, 2, '#c79a1a');
+      R(wx - 3, wy + 20, 28, 3, '#ffffff');
+    };
+    win(x + 8, eave + 10);
+    win(x + 66, eave + 10);
+    // Porta com guirlanda
+    R(x + 38, base - 34, 20, 34, '#5a2a10');
+    R(x + 40, base - 32, 16, 32, '#7a3b0f');
+    R(x + 52, base - 17, 2, 2, '#ffd700');
+    for (let a = 0; a < 16; a++) R(Math.round(x + 48 + Math.cos(a / 16 * Math.PI * 2) * 5), Math.round(base - 25 + Math.sin(a / 16 * Math.PI * 2) * 5), 2, 2, '#1f5c2e');
+    R(x + 46, base - 21, 4, 3, '#c0182b');
+  });
+
+  // Luzinhas no beiral do telhado
+  const coverLights = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    coverLights.push({ x: Math.round(HOUSE.x - 8 + t * (HOUSE.w + 16)), y: HOUSE.eave + 5 + (i % 2), k: i });
+  }
+
+  function drawCover() {
+    ctx.drawImage(coverBack, 0, 0);
+    // Estrelas piscando
+    for (let i = 0; i < 8; i++) {
+      if (Math.floor(clock * 2 + i * 1.7) % 4 === 0) continue;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect((i * 53 + 17) % W, (i * 37 + 12) % 180, 1, 1);
+    }
+    // Fumaça da chaminé
+    ctx.fillStyle = 'rgba(210, 215, 235, 0.55)';
+    for (let i = 0; i < 5; i++) {
+      const u = (clock * 0.4 + i / 5) % 1;
+      const sz = Math.round(3 + u * 6);
+      ctx.fillRect(Math.round(HOUSE.x + 72 - u * 20 + Math.sin(u * 8) * 3), Math.round(HOUSE.apex - u * 50), sz, sz);
+    }
+    // Zé espiando pelo canto da casa (desenhado antes da casa, que o esconde)
+    const peek = Math.max(0, Math.sin(clock * 1.3)) ** 2;
+    const zx = Math.round(HOUSE.x + HOUSE.w - 40 + peek * 26);
+    ctx.drawImage(img.ze, zx, HOUSE.eave + 6 + Math.round(Math.sin(clock * 5) * 1), SPRITE, SPRITE);
+    ctx.drawImage(coverHouse, 0, 0);
+    const colors = ['#ff3b3b', '#ffd700', '#3a9bff', '#7cff6b'];
+    coverLights.forEach((l) => {
+      ctx.fillStyle = Math.floor(clock * 3 + l.k) % 2 ? colors[l.k % 4] : colors[(l.k + 2) % 4];
+      ctx.fillRect(l.x, l.y, 3, 3);
+    });
+
+    // Gio Noel e Doutor Varicocele grandes, frente a frente
+    const bob1 = Math.round(Math.sin(clock * 3) * 1.5);
+    const bob2 = Math.round(Math.sin(clock * 3 + 1.5) * 1.5);
+    ctx.drawImage(img.gio, 2, 196 + bob1, SPRITE * 2, SPRITE * 2);
+    ctx.save();
+    ctx.translate(214, 196 + bob2);
+    ctx.scale(-1, 1); // o vilão virado para o Gio
+    ctx.drawImage(img.vilao, 0, 0, SPRITE * 2, SPRITE * 2);
+    ctx.restore();
+    // Monte de neve na frente dos dois
+    ctx.fillStyle = '#ffffff';
+    for (let x = 0; x < W; x++) ctx.fillRect(x, 284 + Math.round(Math.sin(x / 11) * 3 + Math.sin(x / 5)), 1, 100);
+    ctx.fillStyle = '#d8e4f8';
+    for (let x = 0; x < W; x += 2) ctx.fillRect(x, 296 + Math.round(Math.sin(x / 17) * 2), 1, 1);
+    // "VS" com faíscas
+    const flash = Math.floor(clock * 6) % 2;
+    drawText('VS', W / 2, 234, flash ? '#ffd700' : '#ffffff', 20, 'center', 1, '#c0182b');
+    ctx.fillStyle = '#ffd700';
+    if (flash) { ctx.fillRect(W / 2 - 16, 236, 2, 2); ctx.fillRect(W / 2 + 14, 262, 2, 2); } else { ctx.fillRect(W / 2 + 15, 238, 2, 2); ctx.fillRect(W / 2 - 17, 260, 2, 2); }
+
+    // Neve caindo por cima de tudo
+    ctx.fillStyle = '#ffffff';
+    snow.forEach((f, i) => { if (i % 2) ctx.fillRect(Math.round(f.x + Math.sin(f.d) * 2), Math.round(f.y), f.s, f.s); });
+
+    // Título
+    drawText('GIO NOEL', W / 2, 4, '#ffd700', 36, 'center', 2, '#7a1030');
+    drawText('salva o Natal', W / 2, 54, '#ffffff', 20, 'center', 1, '#c0182b');
+  }
+
   // Neve (forte no telhado)
   const snow = Array.from({ length: 110 }, () => ({
     x: Math.random() * W, y: Math.random() * H, v: 20 + Math.random() * 30, s: Math.random() < 0.3 ? 2 : 1, d: Math.random() * 6,
@@ -602,7 +752,7 @@
 
   function showEnd(win) {
     drag = null;
-    endTitle.textContent = win ? 'VITORIA!' : 'FIM DE JOGO';
+    endTitle.textContent = win ? 'VITÓRIA!' : 'FIM DE JOGO';
     endTitle.style.color = win ? '#ffd700' : '';
     endImg.src = win ? 'assets/gio_noel.png' : 'assets/doutor_varicocele.png';
     endImg.alt = win ? 'Gio Noel' : 'Doutor Varicocele';
@@ -633,7 +783,7 @@
 
   function addPopup(text, color, x = player.x + SPRITE / 2, y = player.y) {
     const stacked = popups.filter((p) => p.t > 0.6).length; // empilha textos simultâneos
-    popups.push({ x, y: y - stacked * 10, t: 1.2, text, color });
+    popups.push({ x, y: y - stacked * 14, t: 1.2, text, color });
   }
 
   function burst(x, y, colors, n, spread = 90) {
@@ -850,7 +1000,7 @@
     sickTimer = 0;
     slipTimer = 0;
     slowTimer = 0;
-    addPopup('TINTA DO ZE!', '#ff7ce0', W / 2, ze.y - 12);
+    addPopup('TINTA DO ZÉ!', '#ff7ce0', W / 2, ze.y - 12);
     Audio8.sfx('paint');
   }
 
@@ -1226,14 +1376,58 @@
   }
 
   // ---------- Desenho ----------
-  function drawText(text, x, y, color, size = 8, align = 'left') {
-    ctx.font = `${size}px "Press Start 2P", monospace`;
-    ctx.textAlign = align;
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = '#000';
-    ctx.fillText(text, x + 1, y + 1);
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
+  // Texto em fonte pixel (Jersey 10): cada pixel da fonte cai num pixel do jogo.
+  // O desenho é "binarizado" (sem borrado) e guardado em cache.
+  const FONT = '"Jersey 10", monospace';
+  const textCache = new Map();
+  let fontReady = false;
+  if (document.fonts) {
+    document.fonts.load(`20px ${FONT}`).then(() => { fontReady = true; textCache.clear(); }).catch(() => { fontReady = true; });
+  } else {
+    fontReady = true;
+  }
+
+  // size em px lógicos (8 = texto normal); outline = contorno em px lógicos
+  function textSprite(text, color, size, outline = 0, outlineColor = '#000') {
+    const key = `${text}|${color}|${size}|${outline}|${outlineColor}`;
+    const cached = textCache.get(key);
+    if (cached) return cached;
+    const px = Math.round(size * RES * 1.25);
+    const pad = (outline + 1) * RES;
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    g.font = `${px}px ${FONT}`;
+    c.width = Math.ceil(g.measureText(text).width) + pad * 2;
+    c.height = Math.ceil(px * 1.1) + pad * 2;
+    g.font = `${px}px ${FONT}`;
+    g.textBaseline = 'top';
+    const o = outline * RES;
+    if (o > 0) {
+      g.fillStyle = outlineColor;
+      for (let dy = -o; dy <= o; dy += RES) for (let dx = -o; dx <= o; dx += RES) g.fillText(text, pad + dx, pad + dy);
+    } else {
+      g.fillStyle = '#000'; // sombrinha de 1 px
+      g.fillText(text, pad + RES, pad + RES);
+    }
+    g.fillStyle = color;
+    g.fillText(text, pad, pad);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 100 ? 255 : 0;
+    g.putImageData(d, 0, 0);
+    const sp = { c, w: c.width / RES, h: c.height / RES, pad: pad / RES };
+    if (fontReady) {
+      if (textCache.size > 400) textCache.clear();
+      textCache.set(key, sp);
+    }
+    return sp;
+  }
+
+  function drawText(text, x, y, color, size = 8, align = 'left', outline = 0, outlineColor = '#000') {
+    const sp = textSprite(text, color, size, outline, outlineColor);
+    let tx = x - sp.pad;
+    if (align === 'center') tx = x - sp.w / 2;
+    else if (align === 'right') tx = x - sp.w + sp.pad;
+    ctx.drawImage(sp.c, Math.round(tx * RES) / RES, Math.round((y - sp.pad) * RES) / RES, sp.w, sp.h);
   }
 
   function drawHeart(x, y, full) {
@@ -1423,7 +1617,7 @@
     const eff = Math.min(power, cap);
     const full = eff >= MAX_POWER;
     const bx = 48, by = 16, bw = W - bx - 26, bh = 10;
-    drawText('FORÇA', 4, by + 1, full ? '#ffd700' : '#ffffff');
+    drawText('FORÇA', 4, by - 2, full ? '#ffd700' : '#ffffff', 12);
     ctx.fillStyle = '#fff';
     ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
     ctx.fillStyle = '#000';
@@ -1449,7 +1643,7 @@
     ctx.save();
     if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 4), Math.round((Math.random() - 0.5) * 4));
 
-    drawScenery();
+    if (state === 'menu') drawCover(); else drawScenery();
 
     if (state !== 'menu') {
       // Vilão (pisca em branco quando é atingido pelo raio)
@@ -1513,22 +1707,23 @@
 
       drawPaint();
 
-      popups.forEach((p) => drawText(p.text, Math.round(clamp(p.x, 72, W - 72)), Math.round(p.y), p.color, 8, 'center'));
+      popups.forEach((p) => drawText(p.text, Math.round(clamp(p.x, 72, W - 72)), Math.round(p.y), p.color, 12, 'center'));
 
       // Aviso grande no início do golpe
       if (state === 'special' && specialT < BEAM_START && Math.floor(specialT * 8) % 2 === 0) {
-        drawText('ESPECIAL!', W / 2, H / 2 - 20, '#ffd700', 16, 'center');
+        drawText('ESPECIAL!', W / 2, H / 2 - 24, '#ffd700', 24, 'center', 1, '#7a1030');
       }
 
       // Abertura da fase
       if (state === 'intro') {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-        ctx.fillRect(0, H / 2 - 34, W, 58);
+        ctx.fillRect(0, H / 2 - 34, W, 66);
         ctx.fillStyle = '#c0182b';
         ctx.fillRect(0, H / 2 - 34, W, 2);
-        ctx.fillRect(0, H / 2 + 22, W, 2);
-        drawText(`FASE ${phase}`, W / 2, H / 2 - 24, '#ffd700', 16, 'center');
-        drawText(PHASES[phase].name, W / 2, H / 2 + 2, '#ffffff', 8, 'center');
+        ctx.fillRect(0, H / 2 + 30, W, 2);
+        drawText(`FASE ${phase}`, W / 2, H / 2 - 32, '#ffd700', 20, 'center');
+        drawText(PHASES[phase].name, W / 2, H / 2 - 4, '#ffffff', 12, 'center');
+        drawText(phase === 1 ? 'Arraste o dedo para andar' : 'Prepare-se!', W / 2, H / 2 + 12, '#9ad8ff', 12, 'center');
       }
     }
     ctx.restore();
@@ -1538,9 +1733,9 @@
       ctx.fillStyle = 'rgba(11, 15, 42, 0.85)';
       ctx.fillRect(0, 0, W, 29);
       for (let i = 0; i < MAX_LIVES; i++) drawHeart(4 + i * 10, 4, i < lives);
-      if (giftTimer > 0) drawText(`PRESENTES ${Math.ceil(giftTimer)}`, 92, 3, PAINT[Math.floor(clock * 8) % PAINT.length], 8, 'center');
-      else drawText(playerName.slice(0, 8), 92, 3, '#ffd23f', 8, 'center');
-      drawText(String(score), W - 28, 3, '#7cff6b', 8, 'right');
+      if (giftTimer > 0) drawText(`PRESENTES ${Math.ceil(giftTimer)}`, 92, 1, PAINT[Math.floor(clock * 8) % PAINT.length], 12, 'center');
+      else drawText(playerName.slice(0, 10), 92, 1, '#ffd23f', 12, 'center');
+      drawText(String(score), W - 28, 1, '#7cff6b', 12, 'right');
       drawPowerBar();
     }
   }
@@ -1558,4 +1753,9 @@
   resetGame();
   state = 'menu';
   requestAnimationFrame(loop);
+
+  // PWA: guarda os arquivos para abrir rápido e funcionar sem internet
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* segue sem cache offline */ });
+  }
 })();

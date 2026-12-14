@@ -1,10 +1,17 @@
+/* Fonte pixel com acentos, servida pelo próprio site (funciona offline) */
+@font-face {
+  font-family: "Jersey 10";
+  src: url("assets/fonts/jersey10.woff2") format("woff2");
+  font-display: swap;
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
   height: 100%;
   background: #0b0f2a;
   color: #fff;
-  font-family: "Press Start 2P", monospace;
+  font-family: "Jersey 10", monospace;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
@@ -21,7 +28,8 @@ html, body {
   justify-content: center;
 }
 
-#stage { position: relative; }
+/* Palco com a proporção do jogo (216 x 384); 1 px lógico = 100/216 cqw */
+#stage { position: relative; container-type: size; }
 
 #game {
   display: block;
@@ -34,65 +42,70 @@ html, body {
   box-shadow: 0 0 0 4px #fff, 0 0 0 8px #c0182b;
 }
 
-.screen {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
-  text-align: center;
-  background: rgba(11, 15, 42, 0.92);
-}
-.hidden { display: none; }
-
-h1 { font-size: 26px; color: #ff3b3b; text-shadow: 3px 3px 0 #fff; line-height: 1.3; }
-h2 { font-size: 15px; color: #7cff6b; text-shadow: 2px 2px 0 #000; line-height: 1.4; }
-.sub { font-size: 10px; color: #ccc; }
-.story { font-size: 10px; line-height: 1.8; max-width: 320px; color: #e8e8ff; }
-.score { font-size: 13px; color: #ffd23f; line-height: 1.6; }
-
-.sprite-big {
-  width: 144px; height: 144px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-
-form { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; max-width: 300px; }
-label { font-size: 11px; color: #ffd23f; }
-
-input {
-  width: 100%;
-  font-family: inherit;
-  font-size: 16px; /* 16px evita zoom automático no iOS */
-  text-align: center;
-  text-transform: uppercase;
-  padding: 12px;
-  border: 4px solid #fff;
-  border-radius: 0;
-  background: #000;
-  color: #fff;
-  outline: none;
-  -webkit-user-select: text;
-  user-select: text;
-}
-input:focus { border-color: #7cff6b; }
+.hidden { display: none !important; }
 
 button {
   font-family: inherit;
-  font-size: 14px;
-  padding: 14px 22px;
+  color: #fff;
+  background: #c0182b;
   border: 4px solid #fff;
   border-radius: 0;
-  background: #c0182b;
-  color: #fff;
   box-shadow: 4px 4px 0 #000;
   cursor: pointer;
 }
 button:active { transform: translate(4px, 4px); box-shadow: none; }
 
+/* ---------- Capa: campo de nome e botão no rodapé do palco ---------- */
+#start-screen {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 2%;
+  height: 19%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+}
+#name-form { width: 100%; display: flex; flex-direction: column; gap: 1.6cqw; }
+#name-form label {
+  text-align: center;
+  font-size: 7.4cqw;
+  line-height: 1;
+  color: #ffd23f;
+  text-shadow: 0.46cqw 0.46cqw 0 #7a1030;
+}
+.row { display: flex; gap: 2.8cqw; }
+#player-name {
+  flex: 1;
+  min-width: 0;
+  font-family: inherit;
+  font-size: max(16px, 8.3cqw); /* 16px ou mais evita o zoom automático do iPhone */
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 1.4cqw 2cqw;
+  color: #fff;
+  background: #0b0f2a;
+  border: 0.93cqw solid #fff;
+  border-radius: 0;
+  box-shadow: 0.93cqw 0.93cqw 0 #000;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+#player-name::placeholder { color: #6a74a8; }
+#player-name:focus { border-color: #ffd700; }
+#name-form button {
+  font-size: 9.3cqw;
+  line-height: 1;
+  padding: 1.4cqw 4cqw;
+  border-width: 0.93cqw;
+  box-shadow: 0.93cqw 0.93cqw 0 #000;
+  text-shadow: 0.46cqw 0.46cqw 0 #7a1030;
+}
+#name-form button:focus-visible, #mute-btn:focus-visible, #again-btn:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
+
+/* ---------- Botão de som ---------- */
 #mute-btn {
   position: absolute;
   top: 0;
@@ -102,9 +115,7 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
   aspect-ratio: 1;
   padding: 1.6%;
   border: 2px solid #fff;
-  background: #c0182b;
   box-shadow: none;
-  color: #fff;
   line-height: 0;
 }
 #mute-btn svg { width: 100%; height: 100%; }
@@ -113,6 +124,28 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
 #mute-btn.muted .icon-off { display: block; }
 #mute-btn:active { transform: none; }
 
+/* ---------- Tela de fim ---------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  text-align: center;
+  background: rgba(11, 15, 42, 0.92);
+}
+h1 { font-size: 48px; line-height: 1; color: #ff3b3b; text-shadow: 3px 3px 0 #fff; }
+.story { font-size: 21px; line-height: 1.2; max-width: 340px; color: #e8e8ff; }
+.score { font-size: 24px; line-height: 1.15; color: #ffd23f; white-space: pre-line; }
 .end-sprites { display: flex; gap: 8px; justify-content: center; }
-.end-sprites .sprite-big { width: 120px; height: 120px; }
-.screen { z-index: 5; }
+.sprite-big {
+  width: 120px;
+  height: 120px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+#again-btn { font-size: 28px; line-height: 1; padding: 12px 22px; }
