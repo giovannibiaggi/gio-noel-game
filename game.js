@@ -487,6 +487,25 @@
 
   const BACKGROUNDS = [null, bgSala, bgTelhado, bgConsultorio];
 
+  // Cenário exclusivo do modo infinito: logo do DMEC em 8 bits, bordô e dourado.
+  // Para criar outro cenário do infinito: desenhe o fundo com makeBg e inclua em ENDLESS_SCENES.
+  const dmecLogo = loadImg('assets/dmec_logo_8bit.png'); // 96x96, mostrado em 2x
+  const bgDmec = makeBg((g, R, rnd) => {
+    const bands = ['#240b12', '#290d15', '#2e0f18', '#33111b', '#38131e'];
+    bands.forEach((c, i) => R(0, Math.round((H * i) / bands.length), W, Math.ceil(H / bands.length), c));
+    // Quadra: piso de madeira escura com linhas douradas
+    R(0, 336, W, H - 336, '#3b1f17');
+    for (let x = 0; x < W; x += 12) R(x, 340, 1, H - 340, '#331a14');
+    R(0, 336, W, 2, '#d9a441');
+    R(0, 360, W, 1, '#8a6a2e');
+    R(W / 2 - 1, 336, 2, H - 336, '#8a6a2e');
+    for (let i = 0; i < 30; i++) R(Math.floor(rnd() * W), Math.floor(rnd() * 240), 1, 1, rnd() < 0.5 ? '#8a5a3a' : '#d9a441');
+  });
+  const dmecStars = Array.from({ length: 12 }, () => ({ x: 6 + Math.random() * (W - 12), y: 6 + Math.random() * 240, k: Math.random() * 6 }));
+  const ENDLESS_SCENES = ['sala', 'dmec']; // ciclo do modo infinito
+  const ENDLESS_SCENE_TIME = 45;           // segundos em cada cenário
+  const endlessScene = () => (mode === 'endless' ? ENDLESS_SCENES[Math.floor(phaseTime / ENDLESS_SCENE_TIME) % ENDLESS_SCENES.length] : null);
+
   // ---------- Capa: céu noturno, neve e uma casa iluminada ----------
   const HOUSE = { x: 60, w: 96, eave: 138, apex: 100, base: 202 };
   const coverBack = makeBg((g, R, rnd) => {
@@ -1696,7 +1715,24 @@
     rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'x') ctx.fillRect(x + i, y + j, 1, 1); }));
   }
 
+  function drawDmec() {
+    ctx.drawImage(bgDmec, 0, 0);
+    if (dmecLogo.complete) {
+      ctx.globalAlpha = 0.5; // esmaecido para não atrapalhar quem joga
+      ctx.drawImage(dmecLogo, 12, 56, 192, 192);
+      ctx.globalAlpha = 1;
+    }
+    dmecStars.forEach((st) => {
+      if (Math.floor(clock * 2 + st.k) % 3 === 0) return;
+      ctx.fillStyle = '#ffd36b';
+      ctx.fillRect(Math.round(st.x), Math.round(st.y), 1, 1);
+      ctx.fillRect(Math.round(st.x) - 1, Math.round(st.y), 3, 1);
+      ctx.fillRect(Math.round(st.x), Math.round(st.y) - 1, 1, 3);
+    });
+  }
+
   function drawScenery() {
+    if (endlessScene() === 'dmec') { drawDmec(); return; }
     ctx.drawImage(BACKGROUNDS[phase], 0, 0);
     if (phase === 1) {
       ctx.fillStyle = '#ffffff';
