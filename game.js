@@ -8,7 +8,19 @@
   const CONFIG = {
     DURACAO_JOGO_MIN: 2.5, // duração das 3 fases, em minutos (1 para testes)
     VIDAS_INICIAIS: 3,     // corações no início (ex.: 99 para testar as 3 fases sem perder)
+    // Modo infinito: dificuldade contínua pelo tempo de partida t (segundos)
+    INFINITO: {
+      VEL_POR_SEG: 0.02,    // velocidade dos itens = base * (1 + 0,02 * t)...
+      VEL_TETO: 2.5,        // ...até 2,5x (chega no t = 75 s)
+      ATAQUE_INICIO: 1.2,   // intervalo entre ataques = max(0,35 s, 1,2 s - 0,01 * t)
+      ATAQUE_POR_SEG: 0.01,
+      ATAQUE_MIN: 0.35,
+      NIVEL_SEG: 30,        // a cada 30 s sobe o nível e entra um padrão novo de ataque
+      AJUDANTES_SEG: 30,    // Zé e irmã: intervalo entre aparições, que cresce com t
+      CENARIO_SEG: 45,      // troca de cenário (lista em scenes.js)
+    },
   };
+  const INF = CONFIG.INFINITO;
   const DURACAO_JOGO_MIN = CONFIG.DURACAO_JOGO_MIN;
 
   // Resolução lógica (pixel art); o canvas é ampliado por CSS sem suavização.
@@ -25,12 +37,13 @@
   const SPEED_SICK = 70;
   const GIFT_TIME = 5; // segundos em que tudo de ruim vira presente
   const PTS = { food: 10, gift: 25, win: 500, life: 100, beam: 200 }; // beam: cada raio no modo infinito
-  // Modo infinito: só a sala, sem fim. A cada 20 s fica um pouco mais difícil,
-  // até um teto que uma criança ainda consegue desviar.
-  const ENDLESS_STEP = 20;  // segundos entre cada aumento
-  const ENDLESS_MAX = 6;    // aumentos até o teto (2 minutos)
-  const ENDLESS_SPEED = 0.075; // +7,5% de velocidade por aumento (teto: +45%)
-  const ENDLESS_ATTACKS = [['enfeite'], ['enfeite'], ['enfeite', 'neve'], ['enfeite', 'neve'], ['enfeite', 'neve', 'xarope'], ['enfeite', 'neve', 'xarope'], ['enfeite', 'neve', 'xarope', 'esteto']];
+  // Padrões de ataque do infinito: um novo a cada nível (30 s)
+  const PATTERNS = [
+    { id: 'simples' },
+    { id: 'duplo', text: 'ATAQUE DUPLO!' },
+    { id: 'onda', text: 'ATAQUE EM ONDA!' },
+    { id: 'lateral', text: 'ATAQUE LATERAL!' },
+  ];
   const SLIP_TIME = 2;   // bola de neve: escorrega
   const SLOW_TIME = 2.5; // xarope: fica lento
   const INTRO_TIME = 2.2;
@@ -487,128 +500,10 @@
 
   const BACKGROUNDS = [null, bgSala, bgTelhado, bgConsultorio];
 
-  // Cenário exclusivo do modo infinito: logo do DMEC em 8 bits, bordô e dourado.
-  // Para criar outro cenário do infinito: desenhe o fundo com makeBg e inclua em ENDLESS_SCENES.
-  const dmecLogo = loadImg('assets/dmec_logo_8bit.png'); // 96x96, mostrado em 2x
-  const bgDmec = makeBg((g, R, rnd) => {
-    const bands = ['#240b12', '#290d15', '#2e0f18', '#33111b', '#38131e'];
-    bands.forEach((c, i) => R(0, Math.round((H * i) / bands.length), W, Math.ceil(H / bands.length), c));
-    // Quadra: piso de madeira escura com linhas douradas
-    R(0, 336, W, H - 336, '#3b1f17');
-    for (let x = 0; x < W; x += 12) R(x, 340, 1, H - 340, '#331a14');
-    R(0, 336, W, 2, '#d9a441');
-    R(0, 360, W, 1, '#8a6a2e');
-    R(W / 2 - 1, 336, 2, H - 336, '#8a6a2e');
-    for (let i = 0; i < 30; i++) R(Math.floor(rnd() * W), Math.floor(rnd() * 240), 1, 1, rnd() < 0.5 ? '#8a5a3a' : '#d9a441');
-  });
-  const dmecStars = Array.from({ length: 12 }, () => ({ x: 6 + Math.random() * (W - 12), y: 6 + Math.random() * 240, k: Math.random() * 6 }));
-  // Praia ao pôr do sol: céu, sol baixo, mar, areia, guarda-sol e coqueiros.
-  // Tons apagados de propósito: os itens do jogo precisam se destacar.
-  function palm(R, bx, base, tx, top) {
-    for (let y = base; y >= top; y--) {
-      const t = (base - y) / (base - top);
-      const x = Math.round(bx + (tx - bx) * t * t);
-      R(x, y, 4, 1, (base - y) % 6 === 0 ? '#2a1d18' : '#3d2b22');
-    }
-    [-2.9, -2.3, -1.6, -0.9, -0.3, 0.3].forEach((a, i) => {
-      const len = 22 + (i % 2) * 6;
-      for (let d = 0; d < len; d++) {
-        R(Math.round(tx + 2 + Math.cos(a) * d), Math.round(top + Math.sin(a) * d + (d * d) / 45), 3, 2, d % 5 === 4 ? '#1a3324' : '#24422e');
-      }
-    });
-    R(tx, top + 2, 3, 3, '#3a2a1a'); // cocos
-    R(tx + 3, top + 3, 3, 3, '#33251a');
-  }
-  const bgPraia = makeBg((g, R, rnd) => {
-    const sky = ['#1b1430', '#221735', '#2c1a39', '#3a1e3c', '#4a243f', '#58293f', '#64303e', '#6e373b'];
-    sky.forEach((c, i) => R(0, i * 25, W, 25, c));
-    for (let i = 0; i < 18; i++) R(Math.floor(rnd() * W), Math.floor(rnd() * 90), 1, 1, '#5a5070');
-    // Sol se pondo, com as listras de 8 bits
-    for (let y = -24; y <= 0; y++) {
-      if (y > -12 && y % 3 === 0) continue;
-      const w = Math.round(Math.sqrt(24 * 24 - y * y));
-      R(140 - w, 200 + y, w * 2, 1, y < -14 ? '#b07a3a' : '#a85d36');
-    }
-    // Mar
-    ['#2d2846', '#272643', '#22223e', '#1d1e38'].forEach((c, i) => R(0, 200 + i * 24, W, 24, c));
-    for (let i = 0; i < 9; i++) {
-      const w = Math.max(2, 20 - i * 2);
-      R(140 - w / 2, 204 + i * 9, w, 1, '#6e4a3a'); // reflexo do sol
-    }
-    // Areia
-    R(0, 296, W, H - 296, '#4e4034');
-    R(0, 300, W, 2, '#574838');
-    for (let i = 0; i < 140; i++) R(Math.floor(rnd() * W), 302 + Math.floor(rnd() * 80), 1, 1, rnd() < 0.5 ? '#5d4c3c' : '#43372d');
-    // Guarda-sol listrado e uma canga
-    for (let y = 286; y < 344; y++) R(170, y, 2, 1, '#6a6050');
-    for (let y = 0; y <= 14; y++) {
-      const w = Math.round(Math.sqrt(26 * 26 - (14 - y) * (14 - y) * 3.4));
-      for (let x = -w; x < w; x++) R(171 + x, 272 + y, 1, 1, Math.floor((x + 26) / 7) % 2 ? '#7a3434' : '#8a7f6a');
-    }
-    R(150, 344, 40, 8, '#2f4a5a');
-    R(150, 346, 40, 1, '#3d5a68');
-    palm(R, 10, 300, 24, 150);
-    palm(R, 206, 300, 188, 168);
-  });
-  const waves = Array.from({ length: 14 }, () => ({ x: Math.random() * W, y: 208 + Math.floor(Math.random() * 84), w: 4 + Math.floor(Math.random() * 8), v: 4 + Math.random() * 8 }));
-
-  // Tabacaria: só a fachada e a vitrine (potes, caixas de madeira), com o letreiro.
-  const bgTabacaria = makeBg((g, R, rnd) => {
-    R(0, 0, W, H, '#12142a');
-    for (let i = 0; i < 20; i++) R(Math.floor(rnd() * W), Math.floor(rnd() * 56), 1, 1, '#4a4a6a');
-    // Prédio de tijolinho
-    R(0, 56, W, 280, '#3a2a28');
-    for (let y = 56; y < 336; y += 6) {
-      R(0, y, W, 1, '#2e2120');
-      for (let x = (y / 6) % 2 ? 0 : 6; x < W; x += 12) R(x, y, 1, 6, '#2e2120');
-    }
-    // Janelas do andar de cima
-    [[24, 66], [150, 66]].forEach(([x, y]) => {
-      R(x - 2, y - 2, 46, 36, '#4a3a30');
-      R(x, y, 42, 32, '#3a3226');
-      R(x + 20, y, 2, 32, '#4a3a30');
-      R(x, y + 15, 42, 2, '#4a3a30');
-    });
-    // Placa do letreiro (o texto é desenhado por cima, a cada quadro)
-    R(10, 112, W - 20, 34, '#5a4a32');
-    R(12, 114, W - 24, 30, '#1a1626');
-    // Toldo listrado com a borda recortada
-    for (let x = 4; x < W - 4; x++) {
-      const c = Math.floor(x / 10) % 2 ? '#5e2626' : '#6e6252';
-      R(x, 150, 1, 14, c);
-      if (x % 10 < 6) R(x, 164, 1, 3, c);
-    }
-    // Vitrine
-    R(12, 172, 128, 140, '#5a4632');
-    R(16, 176, 120, 132, '#1f2a33');
-    const shelf = (y) => R(16, y, 120, 3, '#4a3a2a');
-    [214, 254, 294].forEach(shelf);
-    // Potes de vidro com tampa e caixas de madeira (nada de cigarro)
-    const jar = (x, y, c) => { R(x, y - 14, 12, 14, '#2e3e48'); R(x + 1, y - 11, 10, 10, c); R(x, y - 17, 12, 3, '#6a5a3a'); R(x + 2, y - 12, 2, 8, '#4a5a64'); };
-    const box = (x, y, w, h, c) => { R(x, y - h, w, h, c); R(x, y - h, w, 1, '#7a6040'); R(x + w / 2 - 2, y - h / 2 - 1, 4, 2, '#8a7a50'); };
-    jar(22, 214, '#5a3a2a'); jar(38, 214, '#4a3c24'); jar(54, 214, '#5a462a');
-    box(76, 214, 26, 12, '#4a3020'); box(106, 214, 24, 16, '#553522');
-    box(22, 254, 30, 18, '#4f3322'); jar(58, 254, '#4e3a2a'); jar(74, 254, '#5a3e28');
-    box(92, 254, 38, 10, '#4a3020'); box(98, 244, 26, 10, '#5a3a26');
-    box(26, 294, 40, 14, '#4a3020'); jar(72, 294, '#503a26'); box(90, 294, 36, 20, '#523422');
-    // Reflexo no vidro
-    for (let i = 0; i < 18; i++) R(110 - i, 180 + i * 2, 2, 2, '#2c3a44');
-    // Porta
-    R(148, 172, 56, 164, '#5a4632');
-    R(152, 176, 48, 160, '#33241a');
-    R(158, 184, 36, 60, '#1f2a33');
-    R(158, 252, 36, 74, '#2e2018');
-    R(190, 270, 4, 4, '#a08a4a');
-    // Calçada
-    R(0, 336, W, H - 336, '#2a2a32');
-    R(0, 336, W, 2, '#3a3a44');
-    for (let x = 0; x < W; x += 18) R(x, 338, 1, H - 338, '#24242c');
-    for (let y = 352; y < H; y += 16) R(0, y, W, 1, '#24242c');
-  });
-
-  const ENDLESS_SCENES = ['sala', 'dmec', 'praia', 'tabacaria']; // ciclo do modo infinito
-  const ENDLESS_SCENE_TIME = 45;           // segundos em cada cenário
-  const endlessScene = () => (mode === 'endless' ? ENDLESS_SCENES[Math.floor(phaseTime / ENDLESS_SCENE_TIME) % ENDLESS_SCENES.length] : null);
+  // Cenários do modo infinito: lista em scenes.js (um desenho por cenário)
+  const sceneApi = { W, H, ctx, makeBg, loadImg, drawText: (...a) => drawText(...a), tempo: () => clock };
+  const ENDLESS_SCENES = SCENES.map((sc) => ({ id: sc.id, draw: sc.criar ? sc.criar(sceneApi) : null }));
+  const endlessScene = () => (mode === 'endless' ? ENDLESS_SCENES[Math.floor(phaseTime / INF.CENARIO_SEG) % ENDLESS_SCENES.length] : null);
 
   // ---------- Capa: céu noturno, neve e uma casa iluminada ----------
   const HOUSE = { x: 60, w: 96, eave: 138, apex: 100, base: 202 };
@@ -790,9 +685,13 @@
   }
 
   // Nível do modo infinito: sobe a cada 20 s de jogo, até o teto
-  const endlessLevel = () => Math.min(ENDLESS_MAX, Math.floor(phaseTime / ENDLESS_STEP));
+  const endlessLevel = () => Math.floor(phaseTime / INF.NIVEL_SEG); // 0, 1, 2... (mostrado +1)
   // Velocidade dos itens: a da fase; no infinito, sobe com o nível
-  const spd = () => PHASES[phase].speed * (mode === 'endless' ? 1 + endlessLv * ENDLESS_SPEED : 1);
+  const infSpeed = () => Math.min(INF.VEL_TETO, 1 + INF.VEL_POR_SEG * phaseTime);
+  const infGap = () => Math.max(INF.ATAQUE_MIN, INF.ATAQUE_INICIO - INF.ATAQUE_POR_SEG * phaseTime);
+  const spd = () => PHASES[phase].speed * (mode === 'endless' ? infSpeed() : 1);
+  // Ajudantes aparecem menos conforme a partida avança
+  const helperGap = () => INF.AJUDANTES_SEG * (1 + phaseTime / 60) * (0.8 + Math.random() * 0.4);
 
   function startPhase(n) {
     phase = n;
@@ -807,6 +706,7 @@
     phaseTime = 0;
     chargeTime = 0;
     endlessLv = 0;
+    sideWarns = [];
     throwTimer = 1.2;
     foodTimer = 1.2;
     invuln = 0;
@@ -1076,6 +976,7 @@
     blobs = [];
     attacks.forEach((a) => burst(a.x, a.y, ['#ffffff', '#ffd700'], 5, 40));
     attacks = [];
+    sideWarns = [];
     villain.windup = 0;
     slipTimer = 0;
     slowTimer = 0;
@@ -1239,7 +1140,7 @@
     }
     ze.t += dt;
     if (!ze.thrown && ze.t >= ZE_THROW && state === 'playing') throwPaint();
-    if (ze.t >= ZE_GONE) { ze = null; zeTimer = mode === 'endless' ? 30 + Math.random() * 20 : Infinity; } // não volta nesta fase
+    if (ze.t >= ZE_GONE) { ze = null; zeTimer = mode === 'endless' ? helperGap() : Infinity; } // não volta nesta fase
   }
 
   function updatePaint(dt) {
@@ -1321,7 +1222,7 @@
       notes.push({ x: sx - NOTE_W / 2, y: irma.y, vx: (tx - sx) / 2.5, vy: -40, t: 0, k: irma.emitted });
       irma.emitted++;
     }
-    if (irma.t >= IRMA_GONE) { irma = null; irmaTimer = mode === 'endless' ? 30 + Math.random() * 15 : Infinity; } // não volta nesta fase
+    if (irma.t >= IRMA_GONE) { irma = null; irmaTimer = mode === 'endless' ? helperGap() * 1.3 : Infinity; } // não volta nesta fase
   }
 
   function updateNotes(dt) {
@@ -1460,6 +1361,68 @@
     attacks.push(a);
   }
 
+  // ---------- Ataques do modo infinito ----------
+  const randOf = (list) => list[Math.floor(Math.random() * list.length)];
+  let sideWarns = [];
+
+  function endlessAttack() {
+    const types = endlessLv === 0 ? ['enfeite', 'neve'] : ['enfeite', 'neve', 'xarope', 'esteto'];
+    const unlocked = PATTERNS.slice(0, Math.min(PATTERNS.length, endlessLv + 1));
+    // O padrão que acabou de entrar sai primeiro; depois, sorteio
+    const fresh = unlocked[unlocked.length - 1];
+    const pat = !seenAttacks[fresh.id] ? fresh : randOf(unlocked);
+    seenAttacks[pat.id] = true;
+    if (pat.id === 'simples') launchAttack(randOf(types));
+    else if (pat.id === 'duplo') { launchAttack('enfeite'); launchAttack(randOf(['neve', 'xarope', 'enfeite'])); }
+    else if (pat.id === 'onda') waveAttack();
+    else sideAttack();
+  }
+
+  // Onda: uma fileira de copos caindo em zigue-zague, com uma brecha para passar
+  function waveAttack() {
+    const n = 7;
+    const gapAt = Math.floor(Math.random() * (n - 1));
+    const vy = 70 * spd();
+    for (let i = 0; i < n; i++) {
+      if (i === gapAt || i === gapAt + 1) continue;
+      const x = 4 + i * ((W - 8 - cupArt.width) / (n - 1));
+      const y = villain.y + SPRITE - 20 - (i % 2) * 14;
+      if (giftTimer > 0) addGift(x, y, 0, vy); else cups.push({ x, y, vx: 0, vy, rot: 0 });
+    }
+    Audio8.sfx('throw');
+  }
+
+  // Lateral: um "!" pisca na borda e um copo entra de lado, na direção do Gio
+  function sideAttack() {
+    const left = Math.random() < 0.5;
+    sideWarns.push({ left, y: 150 + Math.random() * 90, t: 0.6 });
+    Audio8.sfx('warn');
+  }
+
+  function updateSideWarns(dt) {
+    for (let i = sideWarns.length - 1; i >= 0; i--) {
+      const w = sideWarns[i];
+      w.t -= dt;
+      if (w.t > 0) continue;
+      sideWarns.splice(i, 1);
+      const x = w.left ? -10 : W + 2;
+      const dx = player.x + SPRITE / 2 - x;
+      const dy = player.y + SPRITE / 2 - w.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const v = 95 * spd();
+      if (giftTimer > 0) addGift(x, w.y, (dx / len) * v, (dy / len) * v);
+      else cups.push({ x, y: w.y, vx: (dx / len) * v, vy: (dy / len) * v, rot: 0 });
+      Audio8.sfx('whoosh');
+    }
+  }
+
+  function drawSideWarns() {
+    sideWarns.forEach((w) => {
+      if (Math.floor(w.t * 10) % 2) return;
+      drawText('!', w.left ? 3 : W - 3, w.y - 8, '#ff3b3b', 16, w.left ? 'left' : 'right', 1, '#ffffff');
+    });
+  }
+
   function takeHit(text) {
     if (state === 'over') return true;
     lives--;
@@ -1589,9 +1552,12 @@
       const lv = endlessLevel();
       if (lv > endlessLv) {
         endlessLv = lv;
-        addPopup(lv === ENDLESS_MAX ? 'VELOCIDADE MÁXIMA!' : 'MAIS RÁPIDO!', '#ffd23f', W / 2, H / 2 - 40);
-        Audio8.sfx('warn');
+        // Os textos se empilham sozinhos: o padrão novo embaixo, o nível em cima
+        if (PATTERNS[lv]) addPopup(PATTERNS[lv].text, '#ff6b6b', W / 2, H / 2 - 30);
+        addPopup(`NÍVEL ${lv + 1}!`, '#ffd23f', W / 2, H / 2 - 30);
+        Audio8.sfx('special');
       }
+      updateSideWarns(dt);
     }
     moveVillain(dt);
 
@@ -1615,10 +1581,7 @@
       villain.windup -= dt;
       if (villain.windup <= 0) {
         if (mode === 'endless') {
-          const list = ENDLESS_ATTACKS[endlessLv];
-          // o tipo novo aparece primeiro, depois sorteia
-          const newest = list[list.length - 1];
-          launchAttack(seenAttacks[newest] ? list[Math.floor(Math.random() * list.length)] : newest);
+          endlessAttack();
         } else {
           const list = PHASE_ATTACKS[phase];
           launchAttack(list[attackCount++ % list.length]);
@@ -1627,10 +1590,17 @@
     } else {
       attackTimer -= dt;
       if (attackTimer <= 0) {
-        villain.windup = WINDUP;
-        Audio8.sfx('warn');
-        const every = mode === 'endless' ? ATTACK_EVERY[1] * (1 - endlessLv * 0.07) : ATTACK_EVERY[phase];
-        attackTimer = every * (0.85 + Math.random() * 0.3);
+        if (mode === 'endless') {
+          // O aviso "!" encurta junto com o intervalo, mas nunca some
+          const gap = infGap();
+          villain.windup = clamp(gap, 0.3, WINDUP);
+          if (gap > 0.6) Audio8.sfx('warn');
+          attackTimer = gap * (0.85 + Math.random() * 0.3);
+        } else {
+          villain.windup = WINDUP;
+          Audio8.sfx('warn');
+          attackTimer = ATTACK_EVERY[phase] * (0.85 + Math.random() * 0.3);
+        }
       }
     }
 
@@ -1819,48 +1789,9 @@
     rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'x') ctx.fillRect(x + i, y + j, 1, 1); }));
   }
 
-  function drawDmec() {
-    ctx.drawImage(bgDmec, 0, 0);
-    if (dmecLogo.complete) {
-      ctx.globalAlpha = 0.5; // esmaecido para não atrapalhar quem joga
-      ctx.drawImage(dmecLogo, 12, 56, 192, 192);
-      ctx.globalAlpha = 1;
-    }
-    dmecStars.forEach((st) => {
-      if (Math.floor(clock * 2 + st.k) % 3 === 0) return;
-      ctx.fillStyle = '#ffd36b';
-      ctx.fillRect(Math.round(st.x), Math.round(st.y), 1, 1);
-      ctx.fillRect(Math.round(st.x) - 1, Math.round(st.y), 3, 1);
-      ctx.fillRect(Math.round(st.x), Math.round(st.y) - 1, 1, 3);
-    });
-  }
-
-  function drawPraia() {
-    ctx.drawImage(bgPraia, 0, 0);
-    ctx.fillStyle = '#4a4a6e'; // brilhos andando no mar
-    waves.forEach((w) => ctx.fillRect(Math.round((w.x + clock * w.v) % (W + w.w)) - w.w, w.y, w.w, 1));
-    // Espuma indo e vindo na beira
-    const f = Math.round(Math.sin(clock * 1.5) * 3);
-    ctx.fillStyle = '#6a6a80';
-    for (let x = 0; x < W; x += 9) ctx.fillRect(x, 296 + f + ((x / 9) % 2), 6, 1);
-  }
-
-  function drawTabacaria() {
-    ctx.drawImage(bgTabacaria, 0, 0);
-    // Letreiro em neon apagado; pisca de vez em quando
-    const off = Math.floor(clock * 5) % 37 === 0;
-    drawText('TABACARIA', W / 2, 116, off ? '#4a3c22' : '#a8803a', 18, 'center', 1, '#3a1e10');
-    // Luz quente da vitrine
-    ctx.fillStyle = 'rgba(255, 190, 110, 0.05)';
-    ctx.fillRect(16, 176, 120, 132);
-  }
-
-  // Cenários do infinito que não são uma fase: nome em ENDLESS_SCENES -> função de desenho
-  const SCENE_DRAW = { dmec: drawDmec, praia: drawPraia, tabacaria: drawTabacaria };
-
   function drawScenery() {
     const sc = endlessScene();
-    if (SCENE_DRAW[sc]) { SCENE_DRAW[sc](); return; }
+    if (sc && sc.draw) { sc.draw(); return; }
     ctx.drawImage(BACKGROUNDS[phase], 0, 0);
     if (phase === 1) {
       ctx.fillStyle = '#ffffff';
@@ -2124,6 +2055,7 @@
       }
 
       drawAttacks();
+      drawSideWarns();
 
       if (state === 'special') drawBeam();
 
@@ -2163,7 +2095,8 @@
       for (let i = 0; i < 5; i++) drawHeart(4 + i * 9, 4, i < lives);
       if (lives > 5) drawText(`x${lives}`, 50, 1, '#ff6b6b', 10); // vidas altas no CONFIG (testes)
       if (giftTimer > 0) drawText(`PRESENTES ${Math.ceil(giftTimer)}`, 98, 1, PAINT[Math.floor(clock * 8) % PAINT.length], 12, 'center');
-      else drawText(mode === 'endless' ? `INFINITO ${endlessLv + 1}` : `FASE ${phase}`, 98, 1, '#ffd23f', 12, 'center');
+      else drawText(mode === 'endless' ? 'INFINITO' : `FASE ${phase}`, 98, 1, '#ffd23f', 12, 'center');
+      if (mode === 'endless') drawText(`NÍVEL ${endlessLv + 1}`, 4, 31, '#ffd23f', 10, 'left', 1, '#0b0f2a'); // no canto, abaixo do HUD
       drawText(String(score), W - 28, 1, '#7cff6b', 12, 'right');
       drawPowerBar();
     }
