@@ -48,6 +48,8 @@
   const SLOW_TIME = 2.5; // xarope: fica lento
   const INTRO_TIME = 2.2;
   const SPECIAL_TIME = 3.6;
+  const DYING_TIME = 2.2;  // tela "SE FERROU": câmera lenta antes da tela final
+  const DYING_SLOW = 0.3;  // velocidade do jogo na câmera lenta
   // Tempo de jogo de cada fase, descontando as aberturas e o golpe especial
   const PHASE_DUR = Math.max(10, (DURACAO_JOGO_MIN * 60 - 3 * (INTRO_TIME + SPECIAL_TIME)) / 3);
   // Força de cada comida, ajustada para a barra encher perto do fim da fase
@@ -660,6 +662,9 @@
   // ---------- Estado ----------
   // menu | intro (aviso da fase) | playing | special (raio) | over | win
   let state = 'menu';
+  let dyingT = 0;           // tempo desde a última vida perdida (câmera lenta)
+  let checkpointPhase = 1;  // fase em que a pessoa recomeça ao perder
+  let checkpointScore = 0;
   let phase = 1;
   let player, villain, cups, foods, particles, popups;
   let playerName = 'Jogador';
@@ -695,6 +700,8 @@
 
   function startPhase(n) {
     phase = n;
+    if (mode === 'normal') { checkpointPhase = n; checkpointScore = score; }
+    dyingT = 0;
     cups = [];
     foods = [];
     lives = Math.max(lives, MAX_LIVES); // volta a ter pelo menos 3; corações extras continuam
@@ -819,7 +826,21 @@
 
   nameForm.addEventListener('submit', (e) => { e.preventDefault(); startGame('normal'); });
   endlessBtn.addEventListener('click', () => { if (endlessUnlocked()) startGame('endless'); });
-  againBtn.addEventListener('click', () => startGame(mode));
+  // Perdeu no jogo normal: recomeça da fase em que estava (vidas cheias, pontos do início da fase)
+  function retryFromCheckpoint() {
+    endScreen.classList.add('hidden');
+    startScreen.classList.add('hidden');
+    player = { x: W / 2 - SPRITE / 2, y: PLAYER_Y, targetX: W / 2 - SPRITE / 2, vx: 0 };
+    villain = { x: W / 2 - SPRITE / 2, y: VILLAIN_Y, dir: 1, vy: 0, windup: 0 };
+    particles = [];
+    popups = [];
+    shake = 0;
+    invuln = 0;
+    score = checkpointScore;
+    lives = MAX_LIVES;
+    startPhase(checkpointPhase);
+  }
+  againBtn.addEventListener('click', () => (mode === 'normal' ? retryFromCheckpoint() : startGame(mode)));
   menuBtn.addEventListener('click', showCover);
   winEndlessBtn.addEventListener('click', () => startGame('endless'));
   winAgainBtn.addEventListener('click', () => startGame('normal'));
@@ -840,6 +861,8 @@
 
   function showCover() {
     state = 'menu';
+    shake = 0;
+    invuln = 0;
     endScreen.classList.add('hidden');
     startScreen.classList.remove('hidden');
     updateCover();
@@ -858,6 +881,7 @@
     endActions.classList.toggle('hidden', victory);
     endRecord.classList.add('hidden');
     endNew.classList.add('hidden');
+    againBtn.textContent = mode === 'normal' && !win && checkpointPhase > 1 ? `TENTAR A FASE ${checkpointPhase}` : (mode === 'normal' && !win ? 'TENTAR DE NOVO' : 'JOGAR DE NOVO');
     if (mode === 'normal') {
       // vitória soma bônus de vitória e de corações (até 5)
       const total = score + (win ? PTS.win + Math.min(lives, 5) * PTS.life : 0);
@@ -1424,14 +1448,14 @@
   }
 
   function takeHit(text) {
-    if (state === 'over') return true;
+    if (state === 'over' || state === 'dying') return true;
     lives--;
     invuln = 1.5;
     shake = 0.3;
     addPopup(text, '#ff3b3b');
     Audio8.sfx('hit');
     if (navigator.vibrate) navigator.vibrate(120);
-    if (lives <= 0) { state = 'over'; showEnd(false); return true; }
+    if (lives <= 0) { state = 'dying'; dyingT = 0; drag = null; Audio8.jingle('lose'); return true; }
     return false;
   }
 
@@ -1650,9 +1674,15 @@
 
   function update(dt) {
     clock += dt;
+    if (shake > 0) shake = Math.max(0, shake - dt); // decai também no menu e na tela final
     if (state === 'menu' || state === 'over') return;
+    if (state === 'dying') {
+      dyingT += dt;
+      if (dyingT >= DYING_TIME) { state = 'over'; shake = 0; showEnd(false); return; }
+      dt *= DYING_SLOW; // câmera lenta: partículas e avisos andam devagar
+    }
     totalTime += dt;
-    movePlayer(dt);
+    if (state !== 'dying') movePlayer(dt);
 
     if (state === 'intro') {
       villain.y = Math.min(VILLAIN_Y, villain.y + 60 * dt);
@@ -1685,7 +1715,6 @@
     if (giftTimer > 0 && state === 'playing') giftTimer -= dt;
 
     if (invuln > 0) invuln -= dt;
-    if (shake > 0) shake -= dt;
     if (goldTimer > 0) goldTimer -= dt;
     if (sickTimer > 0) sickTimer -= dt;
     if (slipTimer > 0) slipTimer -= dt;
@@ -1994,6 +2023,29 @@
     if (full) drawText('ESPECIAL!', bx + bw / 2, by + 1, flash ? '#c0182b' : '#000', 8, 'center');
   }
 
+  function drawWasted() {
+    const t = dyingT;
+    ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(0.45, t * 1.2)})`;
+    ctx.fillRect(0, 0, W, H);
+    const BAND_H = 52;
+    const y = Math.round(H / 2 - BAND_H / 2);
+    const slide = Math.min(1, t / 0.35);
+    const w = Math.round(W * (1 - Math.pow(1 - slide, 3))); // faixa abre do centro
+    ctx.fillStyle = 'rgba(8, 4, 10, 0.88)';
+    ctx.fillRect(Math.round((W - w) / 2), y, w, BAND_H);
+    ctx.fillStyle = '#c0182b';
+    ctx.fillRect(Math.round((W - w) / 2), y, w, 2);
+    ctx.fillRect(Math.round((W - w) / 2), y + BAND_H - 2, w, 2);
+    if (t > 0.3) {
+      const pop = t < 0.45 ? 1.25 : 1; // "pop" rápido ao aparecer
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(pop, pop);
+      drawText('SE FERROU', 0, -12, '#ff3b3b', 26, 'center', 1, '#3a0610');
+      ctx.restore();
+    }
+  }
+
   function draw() {
     ctx.save();
     if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 4), Math.round((Math.random() - 0.5) * 4));
@@ -2042,7 +2094,7 @@
 
       // Gio Noel (pisca quando está invulnerável; verde se enjoado; dourado se turbinado)
       const blink = invuln > 0 && Math.floor(invuln * 10) % 2 === 0;
-      if (!blink && lives > 0) {
+      if (!blink && (lives > 0 || state === 'dying')) {
         let sprite = img.gio;
         if (sickTimer > 0) sprite = gioGreen;
         else if (slowTimer > 0) sprite = gioPink;
@@ -2067,6 +2119,9 @@
       drawPaint();
 
       popups.forEach((p) => drawText(p.text, Math.round(clamp(p.x, 72, W - 72)), Math.round(p.y), p.color, 12, 'center'));
+
+      // Morreu: escurece e uma faixa desliza pelo meio com "SE FERROU"
+      if (state === 'dying') drawWasted();
 
       // Aviso grande no início do golpe
       if (state === 'special' && specialT < BEAM_START && Math.floor(specialT * 8) % 2 === 0) {
