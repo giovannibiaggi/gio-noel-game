@@ -4,16 +4,19 @@
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  // ===== DURAÇÃO DO JOGO, em minutos =====
-  // 1 para testes, 2.5 para a versão final. É a única variável a mudar.
-  const DURACAO_JOGO_MIN = 2.5;
+  // ===== CONFIG: o que dá para ajustar sem mexer no resto =====
+  const CONFIG = {
+    DURACAO_JOGO_MIN: 2.5, // duração das 3 fases, em minutos (1 para testes)
+    VIDAS_INICIAIS: 3,     // corações no início (ex.: 99 para testar as 3 fases sem perder)
+  };
+  const DURACAO_JOGO_MIN = CONFIG.DURACAO_JOGO_MIN;
 
   // Resolução lógica (pixel art); o canvas é ampliado por CSS sem suavização.
   const W = 216;
   const H = 384;
   const SPRITE = 48;
-  const MAX_LIVES = 3;  // corações no início
-  const MAX_HEARTS = 5; // máximo com as notas da irmã duende
+  const MAX_LIVES = CONFIG.VIDAS_INICIAIS; // corações no início
+  const MAX_HEARTS = Math.max(5, MAX_LIVES); // máximo com as notas da irmã duende
   const PLAYER_Y = H - SPRITE - 16; // Gio Noel fica fixo perto da base
   const VILLAIN_Y = 32;
   const MAX_POWER = 100;
@@ -21,7 +24,13 @@
   const SPEED_NORMAL = 420; // px/s
   const SPEED_SICK = 70;
   const GIFT_TIME = 5; // segundos em que tudo de ruim vira presente
-  const PTS = { food: 10, gift: 25, win: 500, life: 100, round: 200 }; // round: cada raio no modo infinito
+  const PTS = { food: 10, gift: 25, win: 500, life: 100, beam: 200 }; // beam: cada raio no modo infinito
+  // Modo infinito: só a sala, sem fim. A cada 20 s fica um pouco mais difícil,
+  // até um teto que uma criança ainda consegue desviar.
+  const ENDLESS_STEP = 20;  // segundos entre cada aumento
+  const ENDLESS_MAX = 6;    // aumentos até o teto (2 minutos)
+  const ENDLESS_SPEED = 0.075; // +7,5% de velocidade por aumento (teto: +45%)
+  const ENDLESS_ATTACKS = [['enfeite'], ['enfeite'], ['enfeite', 'neve'], ['enfeite', 'neve'], ['enfeite', 'neve', 'xarope'], ['enfeite', 'neve', 'xarope'], ['enfeite', 'neve', 'xarope', 'esteto']];
   const SLIP_TIME = 2;   // bola de neve: escorrega
   const SLOW_TIME = 2.5; // xarope: fica lento
   const INTRO_TIME = 2.2;
@@ -62,6 +71,12 @@
   const menuBtn = document.getElementById('menu-btn');
   const againBtn = document.getElementById('again-btn');
   const endScore = document.getElementById('end-score');
+  const winHead = document.getElementById('win-head');
+  const winActions = document.getElementById('win-actions');
+  const endActions = document.getElementById('end-actions');
+  const winEndlessBtn = document.getElementById('win-endless-btn');
+  const winAgainBtn = document.getElementById('win-again-btn');
+  const winExitBtn = document.getElementById('win-exit-btn');
   const muteBtn = document.getElementById('mute-btn');
 
   // Gerador pseudoaleatório fixo, para os cenários saírem sempre iguais
@@ -631,6 +646,8 @@
   let player, villain, cups, foods, particles, popups;
   let playerName = 'Jogador';
   let lives, totalTime, phaseTime, throwTimer, foodTimer, invuln, shake;
+  let chargeTime; // tempo desde o último raio (a barra de força enche no ritmo dele)
+  let endlessLv = 0;
   let power, goldTimer, sickTimer, introTimer, specialT, beamPts, beamJitter;
   let score, gifts, ze, zeTimer, giftTimer, splats, blobs, irma, irmaTimer, notes;
   let attacks, puddles, attackTimer, attackCount, seenAttacks, slipTimer, slowTimer;
@@ -649,9 +666,10 @@
     startPhase(1);
   }
 
-  // Velocidade da fase; no modo infinito, +15% a cada volta (até +60%)
-  const spd = () => PHASES[phase].speed * (1 + Math.min(round, 4) * 0.15);
-  const stageNum = () => round * 3 + phase; // número da fase mostrado na tela
+  // Nível do modo infinito: sobe a cada 20 s de jogo, até o teto
+  const endlessLevel = () => Math.min(ENDLESS_MAX, Math.floor(phaseTime / ENDLESS_STEP));
+  // Velocidade dos itens: a da fase; no infinito, sobe com o nível
+  const spd = () => PHASES[phase].speed * (mode === 'endless' ? 1 + endlessLv * ENDLESS_SPEED : 1);
 
   function startPhase(n) {
     phase = n;
@@ -659,10 +677,13 @@
     foods = [];
     lives = Math.max(lives, MAX_LIVES); // volta a ter pelo menos 3; corações extras continuam
     irma = null;
-    irmaTimer = PHASE_DUR * (0.5 + Math.random() * 0.3); // a irmã pianista aparece uma única vez por fase
+    // A irmã pianista aparece uma única vez por fase (no infinito, de tempos em tempos)
+    irmaTimer = mode === 'endless' ? 25 + Math.random() * 10 : PHASE_DUR * (0.5 + Math.random() * 0.3);
     notes = [];
     power = 0;
     phaseTime = 0;
+    chargeTime = 0;
+    endlessLv = 0;
     throwTimer = 1.2;
     foodTimer = 1.2;
     invuln = 0;
@@ -671,7 +692,7 @@
     sickTimer = 0;
     gifts = [];
     ze = null;
-    zeTimer = PHASE_DUR * (0.25 + Math.random() * 0.35); // o Zé aparece uma única vez por fase
+    zeTimer = mode === 'endless' ? 12 + Math.random() * 8 : PHASE_DUR * (0.25 + Math.random() * 0.35); // o Zé: uma vez por fase
     attacks = [];
     puddles = [];
     attackTimer = 3;
@@ -760,16 +781,15 @@
   const endlessUnlocked = () => store.get('gioNoelInfinito') === '1';
 
   let mode = 'normal'; // normal | endless (infinito)
-  let round = 0;       // voltas completas no modo infinito
 
   nameInput.value = store.get('gioNoelNome') || '';
 
-  // Botão do modo infinito: trancado até vencer o jogo; depois mostra o recorde da pessoa
+  // Botão "Modo infinito": só aparece depois de vencer o jogo, com o recorde da pessoa ao lado
   function updateCover() {
     const open = endlessUnlocked();
-    endlessBtn.disabled = !open;
-    endlessBtn.classList.toggle('locked', !open);
-    endlessInfo.textContent = open ? `Recorde\n${recordOf(nameInput.value)}` : 'Vença o\njogo';
+    endlessBtn.classList.toggle('hidden', !open);
+    endlessInfo.classList.toggle('hidden', !open);
+    endlessInfo.textContent = `Recorde\n${recordOf(nameInput.value)}`;
   }
   nameInput.addEventListener('input', updateCover);
   updateCover();
@@ -778,6 +798,9 @@
   endlessBtn.addEventListener('click', () => { if (endlessUnlocked()) startGame('endless'); });
   againBtn.addEventListener('click', () => startGame(mode));
   menuBtn.addEventListener('click', showCover);
+  winEndlessBtn.addEventListener('click', () => startGame('endless'));
+  winAgainBtn.addEventListener('click', () => startGame('normal'));
+  winExitBtn.addEventListener('click', showCover);
 
   function startGame(m) {
     mode = m;
@@ -785,9 +808,8 @@
     playerName = cleanName(typed); // vazio vira "Jogador"
     store.set('gioNoelNome', typed); // já vem preenchido da próxima vez
     nameInput.blur();
-    round = 0;
+    Audio8.startMusic(m === 'endless' ? 'infinito' : 1); // infinito: música própria em mp3
     Audio8.unlock();
-    Audio8.startMusic(1);
     resetGame();
     startScreen.classList.add('hidden');
     endScreen.classList.add('hidden');
@@ -801,18 +823,25 @@
     Audio8.startMusic(1);
   }
 
+  // Tela final. Três jeitos:
+  //  - venceu a fase 3: "Você salvou o Natal!", libera o infinito e mostra os 3 botões
+  //  - perdeu no jogo normal: só a pontuação
+  //  - modo infinito: pontuação e recorde de quem jogou
   function showEnd(win) {
     drag = null;
+    const victory = mode === 'normal' && win;
+    winHead.classList.toggle('hidden', !victory);
+    winActions.classList.toggle('hidden', !victory);
+    endActions.classList.toggle('hidden', victory);
     endRecord.classList.add('hidden');
     endNew.classList.add('hidden');
     if (mode === 'normal') {
-      // Jogo normal: só a pontuação (vitória soma bônus de vitória e de corações)
-      const total = score + (win ? PTS.win + lives * PTS.life : 0);
+      // vitória soma bônus de vitória e de corações (até 5)
+      const total = score + (win ? PTS.win + Math.min(lives, 5) * PTS.life : 0);
       endScore.textContent = String(total);
       if (win) store.set('gioNoelInfinito', '1'); // libera o modo infinito
       Audio8.jingle(win ? 'win' : 'lose');
     } else {
-      // Modo infinito: pontuação e recorde de quem está jogando
       const best = recordOf(playerName);
       const isNew = score > best;
       if (isNew) saveRecord(playerName, score);
@@ -882,7 +911,7 @@
   }
 
   // A barra só pode encher no ritmo da fase: o que sobra fica guardado
-  const powerCap = () => MAX_POWER * Math.min(1, phaseTime / PHASE_DUR);
+  const powerCap = () => MAX_POWER * Math.min(1, chargeTime / PHASE_DUR);
   const effPower = () => Math.min(power, powerCap());
 
   function eat(f) {
@@ -961,9 +990,9 @@
       Audio8.sfx('boom');
       shake = 0.5;
       burst(villain.x + SPRITE / 2, villain.y + SPRITE / 2, ['#ffffff', '#ffd700', '#7a1030', '#ff3b3b'], 50, 160);
-      const ouch = mode === 'endless' && phase === 3 ? 'ISSO NÃO ACABOU!' : PHASES[phase].ouch;
+      const ouch = mode === 'endless' ? 'ISSO NÃO ACABOU!' : PHASES[phase].ouch;
       addPopup(ouch, '#ffffff', W / 2, villain.y + SPRITE + 6);
-      if (mode === 'endless') { score += PTS.round; addPopup(`+${PTS.round}`, '#ffd700'); }
+      if (mode === 'endless') { score += PTS.beam; addPopup(`+${PTS.beam}`, '#ffd700'); }
       villain.vy = -40;
       if (navigator.vibrate) navigator.vibrate(200);
     }
@@ -974,11 +1003,10 @@
     }
 
     if (crossed(SPECIAL_END)) {
-      if (phase < 3) {
+      if (mode === 'endless') {
+        villainReturns(); // no infinito não tem próxima fase: o vilão volta
+      } else if (phase < 3) {
         startPhase(phase + 1);
-      } else if (mode === 'endless') {
-        round++;
-        startPhase(1); // volta para a sala, mais rápido
       } else {
         state = 'win';
         for (let i = 0; i < 6; i++) {
@@ -987,6 +1015,17 @@
         setTimeout(() => showEnd(true), 900);
       }
     }
+  }
+
+  // Modo infinito: depois do raio, o vilão volta descendo e o jogo continua
+  function villainReturns() {
+    power = 0;
+    chargeTime = 0;
+    villain.y = -SPRITE;
+    villain.vy = 0;
+    villain.windup = 0;
+    introTimer = INTRO_TIME;
+    state = 'intro';
   }
 
   // Pontos do raio em zigue-zague, do Gio até o vilão
@@ -1077,7 +1116,7 @@
     }
     ze.t += dt;
     if (!ze.thrown && ze.t >= ZE_THROW && state === 'playing') throwPaint();
-    if (ze.t >= ZE_GONE) { ze = null; zeTimer = Infinity; } // não volta nesta fase
+    if (ze.t >= ZE_GONE) { ze = null; zeTimer = mode === 'endless' ? 30 + Math.random() * 20 : Infinity; } // não volta nesta fase
   }
 
   function updatePaint(dt) {
@@ -1159,7 +1198,7 @@
       notes.push({ x: sx - NOTE_W / 2, y: irma.y, vx: (tx - sx) / 2.5, vy: -40, t: 0, k: irma.emitted });
       irma.emitted++;
     }
-    if (irma.t >= IRMA_GONE) { irma = null; irmaTimer = Infinity; } // não volta nesta fase
+    if (irma.t >= IRMA_GONE) { irma = null; irmaTimer = mode === 'endless' ? 30 + Math.random() * 15 : Infinity; } // não volta nesta fase
   }
 
   function updateNotes(dt) {
@@ -1422,6 +1461,15 @@
   function updatePlaying(dt) {
     const P = PHASES[phase];
     phaseTime += dt;
+    chargeTime += dt;
+    if (mode === 'endless') {
+      const lv = endlessLevel();
+      if (lv > endlessLv) {
+        endlessLv = lv;
+        addPopup(lv === ENDLESS_MAX ? 'VELOCIDADE MÁXIMA!' : 'MAIS RÁPIDO!', '#ffd23f', W / 2, H / 2 - 40);
+        Audio8.sfx('warn');
+      }
+    }
     moveVillain(dt);
 
     // Arremessos de café
@@ -1443,20 +1491,28 @@
     if (villain.windup > 0) {
       villain.windup -= dt;
       if (villain.windup <= 0) {
-        const list = PHASE_ATTACKS[phase];
-        launchAttack(list[attackCount++ % list.length]);
+        if (mode === 'endless') {
+          const list = ENDLESS_ATTACKS[endlessLv];
+          // o tipo novo aparece primeiro, depois sorteia
+          const newest = list[list.length - 1];
+          launchAttack(seenAttacks[newest] ? list[Math.floor(Math.random() * list.length)] : newest);
+        } else {
+          const list = PHASE_ATTACKS[phase];
+          launchAttack(list[attackCount++ % list.length]);
+        }
       }
     } else {
       attackTimer -= dt;
       if (attackTimer <= 0) {
         villain.windup = WINDUP;
         Audio8.sfx('warn');
-        attackTimer = ATTACK_EVERY[phase] * (0.85 + Math.random() * 0.3);
+        const every = mode === 'endless' ? ATTACK_EVERY[1] * (1 - endlessLv * 0.07) : ATTACK_EVERY[phase];
+        attackTimer = every * (0.85 + Math.random() * 0.3);
       }
     }
 
     // Passou do tempo da fase: a força entra sozinha, para ninguém ficar preso
-    if (phaseTime > PHASE_DUR) power = Math.min(MAX_POWER, power + LATE_FILL * dt);
+    if (chargeTime > PHASE_DUR) power = Math.min(MAX_POWER, power + LATE_FILL * dt);
     if (effPower() >= MAX_POWER) { startSpecial(); return; }
 
     updateGifts(dt);
@@ -1928,9 +1984,10 @@
         ctx.fillStyle = '#c0182b';
         ctx.fillRect(0, H / 2 - 34, W, 2);
         ctx.fillRect(0, H / 2 + 30, W, 2);
-        drawText(`FASE ${stageNum()}`, W / 2, H / 2 - 32, '#ffd700', 20, 'center');
-        drawText(PHASES[phase].name, W / 2, H / 2 - 4, '#ffffff', 12, 'center');
-        drawText(stageNum() === 1 ? 'Arraste o dedo para andar' : round > 0 && phase === 1 ? 'Mais rápido!' : 'Prepare-se!', W / 2, H / 2 + 12, '#9ad8ff', 12, 'center');
+        const first = phaseTime === 0;
+        drawText(mode === 'endless' ? 'MODO INFINITO' : `FASE ${phase}`, W / 2, H / 2 - 32, '#ffd700', 20, 'center');
+        drawText(mode === 'endless' && !first ? 'O VILÃO VOLTOU!' : PHASES[phase].name, W / 2, H / 2 - 4, '#ffffff', 12, 'center');
+        drawText(first && phase === 1 ? 'Arraste o dedo para andar' : 'Prepare-se!', W / 2, H / 2 + 12, '#9ad8ff', 12, 'center');
       }
     }
     ctx.restore();
@@ -1939,9 +1996,10 @@
     if (state !== 'menu') {
       ctx.fillStyle = 'rgba(11, 15, 42, 0.85)';
       ctx.fillRect(0, 0, W, 29);
-      for (let i = 0; i < MAX_HEARTS; i++) drawHeart(4 + i * 9, 4, i < lives);
+      for (let i = 0; i < 5; i++) drawHeart(4 + i * 9, 4, i < lives);
+      if (lives > 5) drawText(`x${lives}`, 50, 1, '#ff6b6b', 10); // vidas altas no CONFIG (testes)
       if (giftTimer > 0) drawText(`PRESENTES ${Math.ceil(giftTimer)}`, 98, 1, PAINT[Math.floor(clock * 8) % PAINT.length], 12, 'center');
-      else drawText(mode === 'endless' ? `INFINITO ${stageNum()}` : `FASE ${phase}`, 98, 1, '#ffd23f', 12, 'center');
+      else drawText(mode === 'endless' ? `INFINITO ${endlessLv + 1}` : `FASE ${phase}`, 98, 1, '#ffd23f', 12, 'center');
       drawText(String(score), W - 28, 1, '#7cff6b', 12, 'right');
       drawPowerBar();
     }

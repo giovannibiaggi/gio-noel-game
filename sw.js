@@ -1,6 +1,6 @@
 // Service worker: guarda o jogo no aparelho para abrir rápido e funcionar sem internet.
 // Ao adicionar ou remover arquivos da lista, troque o número da versão.
-const CACHE = 'gio-noel-v2';
+const CACHE = 'gio-noel-v3';
 const FILES = [
   './',
   'index.html',
@@ -12,6 +12,7 @@ const FILES = [
   'assets/doutor_varicocele.png',
   'assets/ze_duende.png',
   'assets/irma_duende.png',
+  'assets/modo_infinito.mp3',
   'assets/fonts/jersey10.woff2',
   'icons/icon-192.png',
   'icons/icon-512.png',

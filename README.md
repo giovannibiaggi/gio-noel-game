@@ -11,6 +11,12 @@ Como publicar: veja [DEPLOY.md](DEPLOY.md).
 
 ## Modo infinito e recordes
 
-- Depois de vencer o jogo uma vez, o botão **INFINITO** é liberado na capa (por aparelho).
-- No infinito, as 3 fases se repetem cada vez mais rápido (+200 pontos por raio); acaba quando os corações acabam.
-- Nome e recorde ficam só no aparelho (localStorage), sem banco de dados. Cada nome (sem diferenciar maiúsculas/minúsculas) tem o seu recorde.
+- Ao vencer a fase 3 aparece "Você salvou o Natal!" e o modo infinito é liberado (guardado no aparelho). A capa passa a mostrar o botão **Modo infinito**.
+- No infinito: só a sala, sem fim. A cada 20 s tudo cai um pouco mais rápido e surgem mais ataques, até um teto (2 min). Cada raio vale +200. Perdeu os corações, acabou.
+- Música do infinito: `assets/modo_infinito.mp3`, em loop sem emenda.
+- Nome e recorde ficam só no aparelho (localStorage). Cada nome (sem diferenciar maiúsculas) tem o seu recorde.
+
+## CONFIG (no topo de `game.js`)
+
+- `DURACAO_JOGO_MIN`: duração das 3 fases (1 para testes, 2.5 na versão final).
+- `VIDAS_INICIAIS`: corações no início (99 para testar as 3 fases sem perder; volte para 3).

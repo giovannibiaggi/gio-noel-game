@@ -69,6 +69,7 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
 #name-form { width: 100%; display: flex; flex-direction: column; gap: 2.4cqw; }
 .row { display: flex; gap: 2.4cqw; align-items: stretch; }
 .name-row { align-items: center; }
+#name-form .row:has(#endless-btn.hidden) { justify-content: center; } /* JOGAR sozinho: no meio */
 #name-form label {
   font-size: 8cqw;
   line-height: 1;
@@ -102,9 +103,7 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
   box-shadow: 0.93cqw 0.93cqw 0 #000;
   text-shadow: 0.46cqw 0.46cqw 0 #7a1030;
 }
-#endless-btn { background: #2e6ee8; }
-#endless-btn.locked { background: #3a3e58; color: #8a90b0; text-shadow: none; cursor: default; }
-#endless-btn.locked:active { transform: none; box-shadow: 0.93cqw 0.93cqw 0 #000; }
+#name-form #endless-btn { background: #2e6ee8; font-size: 5cqw; padding: 1.4cqw 2.4cqw; text-shadow: 0.46cqw 0.46cqw 0 #0b2a6e; }
 #endless-info {
   flex: 1;
   min-width: 0;
@@ -116,7 +115,7 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
   color: #ffd700;
   text-shadow: 0.46cqw 0.46cqw 0 #000;
 }
-#name-form button:focus-visible, #mute-btn:focus-visible, #again-btn:focus-visible, #menu-btn:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
+#name-form button:focus-visible, #mute-btn:focus-visible, #end-screen button:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
 
 /* ---------- Botão de som ---------- */
 #mute-btn {
@@ -154,7 +153,12 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
 .score-label { font-size: 30px; line-height: 1; color: #ffd23f; }
 .score-big { font-size: 88px; line-height: 0.9; color: #fff; text-shadow: 4px 4px 0 #c0182b; }
 .record { font-size: 24px; line-height: 1.15; max-width: 340px; color: #e8e8ff; }
-#again-btn { font-size: 30px; line-height: 1; padding: 12px 24px; }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.actions button:not(.link-btn) { font-size: 7.2cqw; line-height: 1; padding: 3.4cqw 4cqw; min-width: 80cqw; white-space: nowrap; }
+.actions .blue { background: #2e6ee8; text-shadow: 2px 2px 0 #0b2a6e; }
+.win-title { font-size: 44px; line-height: 1; color: #ffd700; text-shadow: 3px 3px 0 #c0182b; }
+.unlock { margin-top: 8px; font-size: 26px; line-height: 1; color: #9ad8ff; animation: blink 0.9s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
 .link-btn {
   font-size: 22px;
   background: none;
@@ -195,5 +199,5 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
 @keyframes wobble { from { transform: rotate(-4deg) scale(1); } to { transform: rotate(4deg) scale(1.1); } }
 @keyframes twinkle { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .new-record, .new-record::before, .new-record::after { animation: none; }
+  .new-record, .new-record::before, .new-record::after, .unlock { animation: none; }
 }

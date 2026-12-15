@@ -1,4 +1,5 @@
-// Música e efeitos 8 bits gerados com Web Audio (sem arquivos de som).
+// Música e efeitos 8 bits gerados com Web Audio.
+// Só o modo infinito usa um arquivo: assets/modo_infinito.mp3, em loop.
 // Uma música por fase, cada uma mais rápida que a anterior:
 //   1 sala: Noite Feliz (calma)  2 telhado: Bate o Sino (animada)
 //   3 consultório: tema original de chefão (tenso, baixo pulsante)
@@ -207,7 +208,85 @@ const Audio8 = (() => {
     }
   }
 
+  // ---------- Música do modo infinito (mp3 em loop) ----------
+  // O mp3 traz silêncio de codificação nas pontas e a forma de onda não casa
+  // na emenda (estalo). Por isso: decodifica, corta o silêncio das pontas e
+  // mistura o final com o começo em 40 ms. O loop sai contínuo.
+  const LOOP_URL = 'assets/modo_infinito.mp3';
+  const LOOP_FADE = 0.04;
+  const LOOP_VOL = 0.55;
+  let loopBuf = null;
+  let loopLoading = null;
+  let loopSrc = null;
+  let loopGain = null;
+  let wantLoop = false;
+
+  function seamless(b) {
+    const sr = b.sampleRate;
+    const chs = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+    const loud = (i) => chs.some((x) => Math.abs(x[i]) > 0.002);
+    const edge = Math.round(sr * 0.3); // corta no máximo 0,3 s de cada ponta
+    let s = 0;
+    let e = b.length - 1;
+    while (s < edge && !loud(s)) s++;
+    while (e > b.length - 1 - edge && !loud(e)) e--;
+    const n = Math.round(sr * LOOP_FADE);
+    const len = e - s + 1 - n;
+    const out = ac.createBuffer(chs.length, len, sr);
+    chs.forEach((x, c) => {
+      const y = out.getChannelData(c);
+      y.set(x.subarray(s, s + len));
+      // Começo = começo subindo + final descendo (mesma potência)
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI / 2;
+        y[i] = x[s + i] * Math.sin(a) + x[e - n + 1 + i] * Math.cos(a);
+      }
+    });
+    return out;
+  }
+
+  function loadLoop() {
+    if (loopBuf || loopLoading || !ac) return;
+    loopLoading = fetch(LOOP_URL)
+      .then((r) => r.arrayBuffer())
+      .then((ab) => new Promise((ok, fail) => ac.decodeAudioData(ab, ok, fail))) // forma antiga: Safari velho
+      .then((b) => { loopBuf = seamless(b); if (wantLoop) playLoop(); })
+      .catch(() => { loopLoading = null; });
+  }
+
+  function playLoop() {
+    if (!ac || !loopBuf || loopSrc) return;
+    loopGain = ac.createGain();
+    loopGain.gain.setValueAtTime(0.0001, ac.currentTime);
+    loopGain.gain.exponentialRampToValueAtTime(LOOP_VOL, ac.currentTime + 0.3);
+    loopGain.connect(master); // o mudo zera o master: vale para o mp3 também
+    loopSrc = ac.createBufferSource();
+    loopSrc.buffer = loopBuf;
+    loopSrc.loop = true;
+    loopSrc.connect(loopGain);
+    loopSrc.start(ac.currentTime + 0.02);
+  }
+
+  function stopLoop() {
+    wantLoop = false;
+    if (!loopSrc) return;
+    const t = ac.currentTime;
+    loopGain.gain.cancelScheduledValues(t);
+    loopGain.gain.setValueAtTime(loopGain.gain.value, t);
+    loopGain.gain.linearRampToValueAtTime(0, t + 0.08); // sem estalo ao parar
+    loopSrc.stop(t + 0.1);
+    loopSrc = null;
+  }
+
+  // lv: 1, 2, 3 (músicas 8 bits das fases) ou 'infinito' (o mp3)
   function startMusic(lv = 1) {
+    if (lv === 'infinito') {
+      musicOn = false;
+      wantLoop = true;
+      if (loopBuf) playLoop(); else loadLoop();
+      return;
+    }
+    stopLoop();
     if (!ac) return;
     level = lv;
     step = 0;
@@ -216,7 +295,7 @@ const Audio8 = (() => {
     if (!timer) timer = setInterval(scheduler, 25);
   }
 
-  function stopMusic() { musicOn = false; }
+  function stopMusic() { musicOn = false; stopLoop(); }
 
   // Primeiro toque na tela: libera o áudio (exigência do iOS/Android) e começa a música
   function unlock() {
@@ -228,7 +307,7 @@ const Audio8 = (() => {
     b.buffer = ac.createBuffer(1, 1, 22050);
     b.connect(ac.destination);
     b.start(0);
-    if (!musicOn) startMusic(level);
+    if (wantLoop) { if (loopBuf) playLoop(); else loadLoop(); } else if (!musicOn) startMusic(level);
   }
 
   function setLevel(lv) { if (lv !== level) { level = lv; step = 0; } }
