@@ -12,7 +12,8 @@
   const W = 216;
   const H = 384;
   const SPRITE = 48;
-  const MAX_LIVES = 3;
+  const MAX_LIVES = 3;  // corações no início
+  const MAX_HEARTS = 5; // máximo com as notas da irmã duende
   const PLAYER_Y = H - SPRITE - 16; // Gio Noel fica fixo perto da base
   const VILLAIN_Y = 32;
   const MAX_POWER = 100;
@@ -20,7 +21,7 @@
   const SPEED_NORMAL = 420; // px/s
   const SPEED_SICK = 70;
   const GIFT_TIME = 5; // segundos em que tudo de ruim vira presente
-  const PTS = { food: 10, gift: 25, win: 500, life: 100 };
+  const PTS = { food: 10, gift: 25, win: 500, life: 100, round: 200 }; // round: cada raio no modo infinito
   const SLIP_TIME = 2;   // bola de neve: escorrega
   const SLOW_TIME = 2.5; // xarope: fica lento
   const INTRO_TIME = 2.2;
@@ -54,11 +55,12 @@
   const endScreen = document.getElementById('end-screen');
   const nameForm = document.getElementById('name-form');
   const nameInput = document.getElementById('player-name');
+  const endlessBtn = document.getElementById('endless-btn');
+  const endlessInfo = document.getElementById('endless-info');
+  const endRecord = document.getElementById('end-record');
+  const endNew = document.getElementById('end-new');
+  const menuBtn = document.getElementById('menu-btn');
   const againBtn = document.getElementById('again-btn');
-  const endTitle = document.getElementById('end-title');
-  const endImg = document.getElementById('end-img');
-  const endDuende = document.getElementById('end-duende');
-  const endMessage = document.getElementById('end-message');
   const endScore = document.getElementById('end-score');
   const muteBtn = document.getElementById('mute-btn');
 
@@ -73,6 +75,7 @@
     gio: loadImg('assets/gio_noel.png'),
     vilao: loadImg('assets/doutor_varicocele.png'),
     ze: loadImg('assets/ze_duende.png'),
+    irma: loadImg('assets/irma_duende.png'),
   };
 
   // Versões coloridas de um sprite (dourado = força, verde = enjoado, branco = atingido)
@@ -577,6 +580,8 @@
     const peek = Math.max(0, Math.sin(clock * 1.3)) ** 2;
     const zx = Math.round(HOUSE.x + HOUSE.w - 40 + peek * 26);
     ctx.drawImage(img.ze, zx, HOUSE.eave + 6 + Math.round(Math.sin(clock * 5) * 1), SPRITE, SPRITE);
+    const peek2 = Math.max(0, Math.sin(clock * 1.3 + Math.PI)) ** 2;
+    ctx.drawImage(img.irma, Math.round(HOUSE.x - 8 - peek2 * 26), HOUSE.eave + 10 + Math.round(Math.sin(clock * 5 + 1)), SPRITE, SPRITE);
     ctx.drawImage(coverHouse, 0, 0);
     const colors = ['#ff3b3b', '#ffd700', '#3a9bff', '#7cff6b'];
     coverLights.forEach((l) => {
@@ -622,12 +627,12 @@
   // ---------- Estado ----------
   // menu | intro (aviso da fase) | playing | special (raio) | over | win
   let state = 'menu';
-  let playerName = '';
   let phase = 1;
   let player, villain, cups, foods, particles, popups;
+  let playerName = 'Jogador';
   let lives, totalTime, phaseTime, throwTimer, foodTimer, invuln, shake;
   let power, goldTimer, sickTimer, introTimer, specialT, beamPts, beamJitter;
-  let score, gifts, ze, zeTimer, giftTimer, splats, blobs;
+  let score, gifts, ze, zeTimer, giftTimer, splats, blobs, irma, irmaTimer, notes;
   let attacks, puddles, attackTimer, attackCount, seenAttacks, slipTimer, slowTimer;
   let lastTime = 0;
   let clock = 0; // tempo geral para animações
@@ -640,14 +645,22 @@
     popups = [];
     totalTime = 0;
     score = 0;
+    lives = MAX_LIVES;
     startPhase(1);
   }
+
+  // Velocidade da fase; no modo infinito, +15% a cada volta (até +60%)
+  const spd = () => PHASES[phase].speed * (1 + Math.min(round, 4) * 0.15);
+  const stageNum = () => round * 3 + phase; // número da fase mostrado na tela
 
   function startPhase(n) {
     phase = n;
     cups = [];
     foods = [];
-    lives = MAX_LIVES; // vidas recarregadas a cada fase
+    lives = Math.max(lives, MAX_LIVES); // volta a ter pelo menos 3; corações extras continuam
+    irma = null;
+    irmaTimer = PHASE_DUR * (0.5 + Math.random() * 0.3); // a irmã pianista aparece uma única vez por fase
+    notes = [];
     power = 0;
     phaseTime = 0;
     throwTimer = 1.2;
@@ -716,7 +729,7 @@
   canvas.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     e.preventDefault();
-    player.targetX = clamp(drag.px + (toLogicalX(e) - drag.sx), 0, W - SPRITE);
+    player.targetX = drag.px + (toLogicalX(e) - drag.sx); // sem limite: atravessa as bordas
   });
 
   const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
@@ -728,21 +741,51 @@
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   // ---------- Telas ----------
-  nameForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const n = nameInput.value.trim().toUpperCase();
-    if (!n) return;
-    playerName = n;
-    try { localStorage.setItem('gioNoelNome', n); } catch (_) { /* sem storage */ }
+  // Nome e recordes ficam só neste aparelho (localStorage), sem banco de dados
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* sem storage */ } },
+  };
+  const cleanName = (n) => n.trim().slice(0, 12) || 'Jogador';
+  const nameKey = (n) => cleanName(n).toLocaleLowerCase('pt-BR'); // "ana" e "ANA" são a mesma pessoa
+  function records() {
+    try { return JSON.parse(store.get('gioNoelRecordes')) || {}; } catch (_) { return {}; }
+  }
+  const recordOf = (n) => records()[nameKey(n)] || 0;
+  function saveRecord(n, pts) {
+    const r = records();
+    r[nameKey(n)] = pts;
+    store.set('gioNoelRecordes', JSON.stringify(r));
+  }
+  const endlessUnlocked = () => store.get('gioNoelInfinito') === '1';
+
+  let mode = 'normal'; // normal | endless (infinito)
+  let round = 0;       // voltas completas no modo infinito
+
+  nameInput.value = store.get('gioNoelNome') || '';
+
+  // Botão do modo infinito: trancado até vencer o jogo; depois mostra o recorde da pessoa
+  function updateCover() {
+    const open = endlessUnlocked();
+    endlessBtn.disabled = !open;
+    endlessBtn.classList.toggle('locked', !open);
+    endlessInfo.textContent = open ? `Recorde\n${recordOf(nameInput.value)}` : 'Vença o\njogo';
+  }
+  nameInput.addEventListener('input', updateCover);
+  updateCover();
+
+  nameForm.addEventListener('submit', (e) => { e.preventDefault(); startGame('normal'); });
+  endlessBtn.addEventListener('click', () => { if (endlessUnlocked()) startGame('endless'); });
+  againBtn.addEventListener('click', () => startGame(mode));
+  menuBtn.addEventListener('click', showCover);
+
+  function startGame(m) {
+    mode = m;
+    const typed = nameInput.value.trim().slice(0, 12);
+    playerName = cleanName(typed); // vazio vira "Jogador"
+    store.set('gioNoelNome', typed); // já vem preenchido da próxima vez
     nameInput.blur();
-    startGame();
-  });
-
-  againBtn.addEventListener('click', startGame);
-
-  try { nameInput.value = localStorage.getItem('gioNoelNome') || ''; } catch (_) { /* sem storage */ }
-
-  function startGame() {
+    round = 0;
     Audio8.unlock();
     Audio8.startMusic(1);
     resetGame();
@@ -750,35 +793,48 @@
     endScreen.classList.add('hidden');
   }
 
+  function showCover() {
+    state = 'menu';
+    endScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    updateCover();
+    Audio8.startMusic(1);
+  }
+
   function showEnd(win) {
     drag = null;
-    endTitle.textContent = win ? 'VITÓRIA!' : 'FIM DE JOGO';
-    endTitle.style.color = win ? '#ffd700' : '';
-    endImg.src = win ? 'assets/gio_noel.png' : 'assets/doutor_varicocele.png';
-    endImg.alt = win ? 'Gio Noel' : 'Doutor Varicocele';
-    endDuende.classList.toggle('hidden', !win);
-    endMessage.textContent = win
-      ? `Parabéns, ${playerName}! O Doutor Varicocele foi vencido e o Natal está salvo! FELIZ NATAL!`
-      : `Não foi dessa vez, ${playerName}! O Doutor Varicocele ainda quer acabar com o Natal. Tente de novo!`;
-    const winBonus = win ? PTS.win : 0;
-    const lifeBonus = win ? lives * PTS.life : 0;
-    const total = score + winBonus + lifeBonus;
-    let best = 0;
-    try { best = Number(localStorage.getItem('gioNoelRecorde')) || 0; } catch (_) { /* sem storage */ }
-    const isRecord = total > best;
-    if (isRecord) { best = total; try { localStorage.setItem('gioNoelRecorde', String(total)); } catch (_) { /* sem storage */ } }
-    const lines = win
-      ? [`Pontos: ${score}`, `Bônus vitória: +${winBonus}`, `Bônus vidas (${lives}): +${lifeBonus}`]
-      : [`Fase: ${phase} de 3`, `Pontos: ${score}`];
-    lines.push(`TOTAL: ${total}`, isRecord && total > 0 ? 'NOVO RECORDE!' : `Recorde: ${best}`);
-    endScore.textContent = lines.join('\n');
-    endScore.style.whiteSpace = 'pre-line';
-    Audio8.jingle(win ? 'win' : 'lose');
+    endRecord.classList.add('hidden');
+    endNew.classList.add('hidden');
+    if (mode === 'normal') {
+      // Jogo normal: só a pontuação (vitória soma bônus de vitória e de corações)
+      const total = score + (win ? PTS.win + lives * PTS.life : 0);
+      endScore.textContent = String(total);
+      if (win) store.set('gioNoelInfinito', '1'); // libera o modo infinito
+      Audio8.jingle(win ? 'win' : 'lose');
+    } else {
+      // Modo infinito: pontuação e recorde de quem está jogando
+      const best = recordOf(playerName);
+      const isNew = score > best;
+      if (isNew) saveRecord(playerName, score);
+      endScore.textContent = String(score);
+      endRecord.textContent = `${playerName}, tua pontuação: ${score} · teu recorde: ${Math.max(best, score)}`;
+      endRecord.classList.remove('hidden');
+      endNew.classList.toggle('hidden', !isNew);
+      Audio8.jingle(isNew ? 'win' : 'lose');
+    }
     setTimeout(() => endScreen.classList.remove('hidden'), 600);
   }
 
   // ---------- Lógica ----------
-  const hitbox = () => ({ x: player.x + 12, y: player.y + 10, w: SPRITE - 24, h: SPRITE - 16 });
+  // Atravessando a borda, o Gio aparece metade de cada lado: valem as duas posições
+  function playerXs() {
+    if (player.x < 0) return [player.x, player.x + W];
+    if (player.x > W - SPRITE) return [player.x, player.x - W];
+    return [player.x];
+  }
+  const hitboxes = () => playerXs().map((x) => ({ x: x + 12, y: player.y + 10, w: SPRITE - 24, h: SPRITE - 16 }));
+  const catchBoxes = () => playerXs().map((x) => ({ x: x + 4, y: player.y + 4, w: SPRITE - 8, h: SPRITE - 8 }));
+  const overlapAny = (boxes, x, y, w, h) => boxes.some((b) => overlap(b, x, y, w, h));
   const overlap = (a, x, y, w, h) => x < a.x + a.w && x + w > a.x && y < a.y + a.h && y + h > a.y;
 
   function addPopup(text, color, x = player.x + SPRITE / 2, y = player.y) {
@@ -804,7 +860,7 @@
     // Mira aproximada no Gio Noel, com um pouco de erro
     const aimX = player.x + SPRITE / 2 + (Math.random() - 0.5) * 60;
     const aimY = player.y + SPRITE / 2;
-    const speed = (80 + Math.min(phaseTime * 1.2, 25) + Math.random() * 15) * P.speed;
+    const speed = (80 + Math.min(phaseTime * 1.2, 25) + Math.random() * 15) * spd();
     const dx = aimX - fromX;
     const dy = aimY - fromY;
     const len = Math.hypot(dx, dy) || 1;
@@ -814,7 +870,7 @@
 
   function dropFood() {
     const type = randomFood();
-    const vy = (50 + Math.random() * 20) * PHASES[phase].speed;
+    const vy = (50 + Math.random() * 20) * spd();
     if (giftTimer > 0 && !FOOD[type].good) { addGift(6 + Math.random() * (W - GIFT_W - 12), 10, 0, vy); return; }
     foods.push({
       type,
@@ -872,6 +928,9 @@
     slipTimer = 0;
     slowTimer = 0;
     if (ze && ze.t < ZE_OUT) ze.t = ZE_OUT;
+    notes.forEach((n) => burst(n.x + NOTE_W / 2, n.y + NOTE_H / 2, ['#ffffff', '#ff4f8a'], 5, 40));
+    notes = [];
+    if (irma && irma.t < IRMA_STOP) irma.t = IRMA_STOP;
     burst(player.x + SPRITE / 2, player.y + SPRITE / 2, ['#ffd700', '#ffffff', '#ff3b3b', '#7cff6b'], 40, 140);
     Audio8.sfx('special');
     if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
@@ -902,7 +961,9 @@
       Audio8.sfx('boom');
       shake = 0.5;
       burst(villain.x + SPRITE / 2, villain.y + SPRITE / 2, ['#ffffff', '#ffd700', '#7a1030', '#ff3b3b'], 50, 160);
-      addPopup(PHASES[phase].ouch, '#ffffff', W / 2, villain.y + SPRITE + 6);
+      const ouch = mode === 'endless' && phase === 3 ? 'ISSO NÃO ACABOU!' : PHASES[phase].ouch;
+      addPopup(ouch, '#ffffff', W / 2, villain.y + SPRITE + 6);
+      if (mode === 'endless') { score += PTS.round; addPopup(`+${PTS.round}`, '#ffd700'); }
       villain.vy = -40;
       if (navigator.vibrate) navigator.vibrate(200);
     }
@@ -915,6 +976,9 @@
     if (crossed(SPECIAL_END)) {
       if (phase < 3) {
         startPhase(phase + 1);
+      } else if (mode === 'endless') {
+        round++;
+        startPhase(1); // volta para a sala, mais rápido
       } else {
         state = 'win';
         for (let i = 0; i < 6; i++) {
@@ -1006,7 +1070,7 @@
 
   function updateZe(dt) {
     if (!ze) {
-      if (state !== 'playing' || giftTimer > 0) return;
+      if (state !== 'playing' || giftTimer > 0 || irma) return;
       zeTimer -= dt;
       if (zeTimer <= 0) spawnZe();
       return;
@@ -1034,13 +1098,140 @@
     if (giftTimer <= 0) splats = [];
   }
 
+  // ---------- Irmã Duende, a pianista ----------
+  const IRMA_IN = 0.5;
+  const IRMA_STOP = 2.3; // para de tocar e sai
+  const IRMA_GONE = 2.8;
+  const NOTE_TIMES = [0.8, 1.3, 1.8];
+  const NOTE_ROWS = [
+    '....kk..',
+    '....kkk.',
+    '....k.kk',
+    '....k..k',
+    '....k...',
+    '....k...',
+    '.kkkk...',
+    'kkkkk...',
+    'kkkkk...',
+    '.kkk....',
+  ];
+  // Nota rosa com contorno branco: fácil de ver em qualquer cenário
+  const noteArt = (() => {
+    const base = pixelArt(NOTE_ROWS, { k: '#ff4f8a' });
+    const white = pixelArt(NOTE_ROWS, { k: '#ffffff' });
+    const c = document.createElement('canvas');
+    c.width = base.width + 2;
+    c.height = base.height + 2;
+    const g = c.getContext('2d');
+    [[0, 1], [2, 1], [1, 0], [1, 2]].forEach(([dx, dy]) => g.drawImage(white, dx, dy));
+    g.drawImage(base, 1, 1);
+    return c;
+  })();
+  const NOTE_W = noteArt.width * 2;
+  const NOTE_H = noteArt.height * 2;
+
+  function spawnIrma() {
+    const left = Math.random() < 0.5;
+    irma = { left, t: 0, y: 120 + Math.random() * 60, emitted: 0 };
+    Audio8.sfx('piano');
+  }
+
+  function irmaX() {
+    const inX = irma.left ? 4 : W - SPRITE - 4;
+    const outX = irma.left ? -SPRITE - 6 : W + 6;
+    if (irma.t < IRMA_IN) return outX + (inX - outX) * (irma.t / IRMA_IN);
+    if (irma.t < IRMA_STOP) return inX;
+    return inX + (outX - inX) * Math.min(1, (irma.t - IRMA_STOP) / (IRMA_GONE - IRMA_STOP));
+  }
+
+  function updateIrma(dt) {
+    if (!irma) {
+      if (state !== 'playing' || ze || giftTimer > 0) return;
+      irmaTimer -= dt;
+      if (irmaTimer <= 0) spawnIrma();
+      return;
+    }
+    irma.t += dt;
+    if (state === 'playing' && irma.emitted < NOTE_TIMES.length && irma.t >= NOTE_TIMES[irma.emitted]) {
+      // Cada nota sobe um pouco e cai devagar, indo para um ponto diferente da tela
+      const sx = irmaX() + SPRITE / 2;
+      const tx = 20 + Math.random() * (W - 40);
+      notes.push({ x: sx - NOTE_W / 2, y: irma.y, vx: (tx - sx) / 2.5, vy: -40, t: 0, k: irma.emitted });
+      irma.emitted++;
+    }
+    if (irma.t >= IRMA_GONE) { irma = null; irmaTimer = Infinity; } // não volta nesta fase
+  }
+
+  function updateNotes(dt) {
+    const boxes = catchBoxes();
+    for (let i = notes.length - 1; i >= 0; i--) {
+      const n = notes[i];
+      n.t += dt;
+      if (n.t > 2.5) n.vx = 0;
+      n.vy = Math.min(40, n.vy + 50 * dt);
+      n.x = clamp(n.x + n.vx * dt, 0, W - NOTE_W);
+      n.y += n.vy * dt;
+      const nx = n.x + Math.sin(n.t * 3) * 6;
+      if (overlapAny(boxes, nx, n.y, NOTE_W, NOTE_H)) {
+        notes.splice(i, 1);
+        burst(nx + NOTE_W / 2, n.y + NOTE_H / 2, ['#ff4f8a', '#ffffff', '#ffc0e0'], 16, 70);
+        if (lives < MAX_HEARTS) {
+          lives++;
+          addPopup('+1 CORAÇÃO', '#ff4f8a');
+        } else {
+          score += PTS.gift;
+          addPopup(`MÁXIMO! +${PTS.gift}`, '#ff4f8a');
+        }
+        Audio8.sfx('note', n.k);
+        continue;
+      }
+      if (n.y > H) notes.splice(i, 1);
+    }
+  }
+
+  function drawIrma() {
+    if (!irma) return;
+    const playing = irma.t > IRMA_IN && irma.t < IRMA_STOP;
+    const x = Math.round(irmaX());
+    const y = Math.round(irma.y) + (playing ? Math.round(Math.sin(clock * 12)) : 0);
+    ctx.drawImage(img.irma, x, y, SPRITE, SPRITE);
+    // Tecladinho na frente dela, com teclas acendendo enquanto toca
+    const px = x + 6;
+    const py = y + SPRITE - 6;
+    ctx.fillStyle = '#5a2a10';
+    ctx.fillRect(px - 1, py - 1, 38, 12);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px, py, 36, 7);
+    const lit = playing ? Math.floor(clock * 10) % 9 : -1;
+    for (let k = 0; k < 9; k++) {
+      if (k === lit) { ctx.fillStyle = '#ffd700'; ctx.fillRect(px + k * 4, py, 3, 7); }
+      ctx.fillStyle = '#3a1a10';
+      ctx.fillRect(px + k * 4 + 3, py, 1, 7);
+      if (k % 7 !== 2 && k % 7 !== 6) ctx.fillRect(px + k * 4 + 2, py, 2, 4);
+    }
+    ctx.fillStyle = '#7a3b0f';
+    ctx.fillRect(px - 1, py + 7, 38, 4);
+  }
+
+  function drawNotes() {
+    notes.forEach((n) => {
+      const nx = Math.round(n.x + Math.sin(n.t * 3) * 6);
+      if (Math.floor(clock * 6 + n.k) % 2 === 0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(nx - 3, Math.round(n.y) + 8, 2, 2);
+        ctx.fillRect(nx + NOTE_W + 1, Math.round(n.y) + 14, 2, 2);
+      }
+      ctx.drawImage(noteArt, nx, Math.round(n.y), NOTE_W, NOTE_H);
+    });
+  }
+
   function updateGifts(dt) {
-    const catchBox = { x: player.x + 4, y: player.y + 4, w: SPRITE - 8, h: SPRITE - 8 };
+    const catchBox = catchBoxes();
     for (let i = gifts.length - 1; i >= 0; i--) {
       const g = gifts[i];
       g.x += g.vx * dt;
       g.y += g.vy * dt;
-      if (overlap(catchBox, g.x, g.y, GIFT_W, GIFT_W)) {
+      if (overlapAny(catchBox, g.x, g.y, GIFT_W, GIFT_W)) {
         gifts.splice(i, 1);
         score += PTS.gift;
         burst(g.x + GIFT_W / 2, g.y + GIFT_W / 2, PAINT, 16, 90);
@@ -1067,7 +1258,7 @@
     const def = ATK[type];
     const sx = villain.x + SPRITE / 2;
     const sy = villain.y + SPRITE - 4;
-    const sp = PHASES[phase].speed;
+    const sp = spd();
     if (giftTimer > 0) { addGift(sx - GIFT_W / 2, sy, 0, 70); return; }
     if (!seenAttacks[type]) {
       seenAttacks[type] = true;
@@ -1108,6 +1299,7 @@
   }
 
   function takeHit(text) {
+    if (state === 'over') return true;
     lives--;
     invuln = 1.5;
     shake = 0.3;
@@ -1124,7 +1316,7 @@
   }
 
   function updateAttacks(dt) {
-    const hb = hitbox();
+    const hb = hitboxes();
     for (let i = attacks.length - 1; i >= 0; i--) {
       const a = attacks[i];
       a.t += dt;
@@ -1166,7 +1358,7 @@
       }
 
       // Colisão com folga (caixa menor que o desenho)
-      if (!gone && overlap(hb, a.x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w - 6, a.h - 6)) {
+      if (!gone && overlapAny(hb, a.x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w - 6, a.h - 6)) {
         if (a.type === 'neve') {
           slipTimer = SLIP_TIME;
           player.vx = (player.x + SPRITE / 2 < a.x ? -1 : 1) * 160;
@@ -1197,20 +1389,30 @@
       player.vx += clamp((player.targetX - player.x) * 3, -260, 260) * dt;
       player.vx *= Math.pow(0.6, dt);
       player.x += player.vx * dt;
-      if (player.x < 0) { player.x = 0; player.vx = Math.abs(player.vx) * 0.5; }
-      if (player.x > W - SPRITE) { player.x = W - SPRITE; player.vx = -Math.abs(player.vx) * 0.5; }
+      wrapPlayer();
       return;
     }
     player.vx = 0;
     // Gio Noel segue o dedo só na horizontal; enjoado ou com gosma, fica lento
     const maxV = (sickTimer > 0 || slowTimer > 0 ? SPEED_SICK : SPEED_NORMAL) * dt;
     const dx = (player.targetX - player.x) * (1 - Math.pow(0.0001, dt));
-    player.x = clamp(player.x + clamp(dx, -maxV, maxV), 0, W - SPRITE);
+    player.x += clamp(dx, -maxV, maxV);
+    wrapPlayer();
+  }
+
+  // Saiu por um lado, entra pelo outro (o alvo do dedo acompanha)
+  function wrapPlayer() {
+    const c = player.x + SPRITE / 2;
+    const shift = c < 0 ? W : c >= W ? -W : 0;
+    if (!shift) return;
+    player.x += shift;
+    player.targetX += shift;
+    if (drag) drag.px += shift;
   }
 
   function moveVillain(dt) {
     if (villain.windup > 0) return; // para quieto enquanto avisa o ataque
-    const v = (35 + Math.min(phaseTime, 20)) * PHASES[phase].speed;
+    const v = (35 + Math.min(phaseTime, 20)) * spd();
     villain.x += villain.dir * v * dt;
     if (villain.x < 4) { villain.x = 4; villain.dir = 1; }
     if (villain.x > W - SPRITE - 4) { villain.x = W - SPRITE - 4; villain.dir = -1; }
@@ -1258,10 +1460,11 @@
     if (effPower() >= MAX_POWER) { startSpecial(); return; }
 
     updateGifts(dt);
+    updateNotes(dt);
     updateAttacks(dt);
     if (state !== 'playing') return;
 
-    const hb = hitbox();
+    const hb = hitboxes();
 
     // Copos
     for (let i = cups.length - 1; i >= 0; i--) {
@@ -1270,7 +1473,7 @@
       c.y += c.vy * dt;
       c.rot += dt * 6;
 
-      if (invuln <= 0 && overlap(hb, c.x, c.y, cupArt.width, cupArt.height)) {
+      if (invuln <= 0 && overlapAny(hb, c.x, c.y, cupArt.width, cupArt.height)) {
         cups.splice(i, 1);
         if (takeHit('AI! QUENTE!')) return;
         continue;
@@ -1280,13 +1483,13 @@
     }
 
     // Comidas (área de coleta um pouco maior que a de dano)
-    const catchBox = { x: player.x + 4, y: player.y + 4, w: SPRITE - 8, h: SPRITE - 8 };
+    const catchBox = catchBoxes();
     for (let i = foods.length - 1; i >= 0; i--) {
       const f = foods[i];
       f.y += f.vy * dt;
       f.sway += dt * 3;
       const fx = f.x + Math.sin(f.sway) * 3;
-      if (overlap(catchBox, fx, f.y, FOOD_W, FOOD_H)) {
+      if (overlapAny(catchBox, fx, f.y, FOOD_W, FOOD_H)) {
         foods.splice(i, 1);
         eat({ ...f, x: fx });
         if (state !== 'playing') return;
@@ -1328,6 +1531,7 @@
     }
 
     updateZe(dt);
+    updateIrma(dt);
     updatePaint(dt);
     if (giftTimer > 0 && state === 'playing') giftTimer -= dt;
 
@@ -1667,6 +1871,9 @@
       foods.forEach(drawFood);
       gifts.forEach(drawGift);
 
+      drawIrma();
+      drawNotes();
+
       // Zé Duende (balança enquanto pinta)
       if (ze) {
         const bob = ze.t > ZE_IN && ze.t < ZE_OUT ? Math.round(Math.sin(clock * 18) * 2) : 0;
@@ -1693,7 +1900,7 @@
         else if (goldTimer > 0 && Math.floor(goldTimer * 12) % 2 === 0) sprite = gioGold;
         let wob = sickTimer > 0 ? Math.round(Math.sin(clock * 14)) : 0;
         if (slipTimer > 0) wob = Math.round(Math.sin(clock * 22) * 2);
-        ctx.drawImage(sprite, Math.round(player.x) + wob, Math.round(player.y), SPRITE, SPRITE);
+        playerXs().forEach((x) => ctx.drawImage(sprite, Math.round(x) + wob, Math.round(player.y), SPRITE, SPRITE));
       }
 
       drawAttacks();
@@ -1721,9 +1928,9 @@
         ctx.fillStyle = '#c0182b';
         ctx.fillRect(0, H / 2 - 34, W, 2);
         ctx.fillRect(0, H / 2 + 30, W, 2);
-        drawText(`FASE ${phase}`, W / 2, H / 2 - 32, '#ffd700', 20, 'center');
+        drawText(`FASE ${stageNum()}`, W / 2, H / 2 - 32, '#ffd700', 20, 'center');
         drawText(PHASES[phase].name, W / 2, H / 2 - 4, '#ffffff', 12, 'center');
-        drawText(phase === 1 ? 'Arraste o dedo para andar' : 'Prepare-se!', W / 2, H / 2 + 12, '#9ad8ff', 12, 'center');
+        drawText(stageNum() === 1 ? 'Arraste o dedo para andar' : round > 0 && phase === 1 ? 'Mais rápido!' : 'Prepare-se!', W / 2, H / 2 + 12, '#9ad8ff', 12, 'center');
       }
     }
     ctx.restore();
@@ -1732,9 +1939,9 @@
     if (state !== 'menu') {
       ctx.fillStyle = 'rgba(11, 15, 42, 0.85)';
       ctx.fillRect(0, 0, W, 29);
-      for (let i = 0; i < MAX_LIVES; i++) drawHeart(4 + i * 10, 4, i < lives);
-      if (giftTimer > 0) drawText(`PRESENTES ${Math.ceil(giftTimer)}`, 92, 1, PAINT[Math.floor(clock * 8) % PAINT.length], 12, 'center');
-      else drawText(playerName.slice(0, 10), 92, 1, '#ffd23f', 12, 'center');
+      for (let i = 0; i < MAX_HEARTS; i++) drawHeart(4 + i * 9, 4, i < lives);
+      if (giftTimer > 0) drawText(`PRESENTES ${Math.ceil(giftTimer)}`, 98, 1, PAINT[Math.floor(clock * 8) % PAINT.length], 12, 'center');
+      else drawText(mode === 'endless' ? `INFINITO ${stageNum()}` : `FASE ${phase}`, 98, 1, '#ffd23f', 12, 'center');
       drawText(String(score), W - 28, 1, '#7cff6b', 12, 'right');
       drawPowerBar();
     }

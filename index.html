@@ -25,13 +25,17 @@
         <svg class="icon-off" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="4" width="2" height="3"/><rect x="3" y="3" width="1" height="5"/><rect x="4" y="2" width="1" height="7"/><rect x="5" y="1" width="1" height="9"/><rect x="7" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="8" y="4" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/></svg>
       </button>
 
-      <!-- Capa: o cenário é desenhado no canvas; aqui só o campo de nome -->
+      <!-- Capa: o cenário é desenhado no canvas; aqui só o nome e os botões -->
       <section id="start-screen">
         <form id="name-form" autocomplete="off">
-          <label for="player-name">Qual é o seu nome?</label>
+          <div class="row name-row">
+            <label for="player-name">Nome</label>
+            <input id="player-name" type="text" maxlength="12" placeholder="Jogador" enterkeyhint="go">
+          </div>
           <div class="row">
-            <input id="player-name" type="text" maxlength="12" placeholder="SEU NOME" required>
-            <button type="submit">JOGAR</button>
+            <button type="submit" id="play-btn">JOGAR</button>
+            <button type="button" id="endless-btn" class="locked" disabled>INFINITO</button>
+            <p id="endless-info" aria-live="polite"></p>
           </div>
         </form>
       </section>
@@ -39,14 +43,12 @@
 
     <!-- Tela de fim -->
     <section id="end-screen" class="screen hidden">
-      <h1 id="end-title">FIM DE JOGO</h1>
-      <div class="end-sprites">
-        <img id="end-img" src="assets/doutor_varicocele.png" alt="Doutor Varicocele" class="sprite-big">
-        <img id="end-duende" src="assets/ze_duende.png" alt="Zé Duende" class="sprite-big hidden">
-      </div>
-      <p id="end-message" class="story"></p>
-      <p id="end-score" class="score"></p>
+      <p class="score-label">PONTUAÇÃO</p>
+      <p id="end-score" class="score-big"></p>
+      <p id="end-record" class="record hidden"></p>
+      <p id="end-new" class="new-record hidden">NOVO RECORDE!</p>
       <button id="again-btn" type="button">JOGAR DE NOVO</button>
+      <button id="menu-btn" type="button" class="link-btn">Voltar à capa</button>
     </section>
   </div>
   <script src="audio.js"></script>
