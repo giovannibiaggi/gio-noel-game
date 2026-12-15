@@ -12,7 +12,7 @@ Como publicar: veja [DEPLOY.md](DEPLOY.md).
 ## Modo infinito e recordes
 
 - Ao vencer a fase 3 aparece "Você salvou o Natal!" e o modo infinito é liberado (guardado no aparelho). A capa passa a mostrar o botão **Modo infinito**.
-- No infinito: só a sala, sem fim. A cada 20 s tudo cai um pouco mais rápido e surgem mais ataques, até um teto (2 min). Cada raio vale +200. Perdeu os corações, acabou.
+- No infinito: sem fim, trocando de cenário a cada 45 s (sala, DMEC, praia, tabacaria). Para criar outro: desenhe o fundo com `makeBg`, ponha o nome em `ENDLESS_SCENES` e a função em `SCENE_DRAW` (game.js). A cada 20 s tudo cai um pouco mais rápido e surgem mais ataques, até um teto (2 min). Cada raio vale +200. Perdeu os corações, acabou.
 - Música do infinito: `assets/modo_infinito.mp3`, em loop sem emenda.
 - Nome e recorde ficam só no aparelho (localStorage). Cada nome (sem diferenciar maiúsculas) tem o seu recorde.
 
