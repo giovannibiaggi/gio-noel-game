@@ -1,6 +1,6 @@
 // Service worker: guarda o jogo no aparelho para abrir rápido e funcionar sem internet.
 // Ao adicionar ou remover arquivos da lista, troque o número da versão.
-const CACHE = 'gio-noel-v8';
+const CACHE = 'gio-noel-v9';
 const FILES = [
   './',
   'index.html',

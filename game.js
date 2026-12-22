@@ -50,6 +50,9 @@
   const SPECIAL_TIME = 3.6;
   const DYING_TIME = 2.2;  // tela "SE FERROU": câmera lenta antes da tela final
   const DYING_SLOW = 0.3;  // velocidade do jogo na câmera lenta
+  // Ajuda automática no jogo normal: cada derrota sobe um nível (até AJUDA.MAX), cada fase vencida desce um.
+  // Por nível: itens mais lentos, copos menos frequentes, comida mais frequente e hitbox menor.
+  const AJUDA = { MAX: 4, VEL: 0.07, COPOS: 0.1, COMIDA: 0.08, HITBOX: 1, VIDAS_EXTRA: 2 };
   // Tempo de jogo de cada fase, descontando as aberturas e o golpe especial
   const PHASE_DUR = Math.max(10, (DURACAO_JOGO_MIN * 60 - 3 * (INTRO_TIME + SPECIAL_TIME)) / 3);
   // Força de cada comida, ajustada para a barra encher perto do fim da fase
@@ -671,6 +674,8 @@
   let lives, totalTime, phaseTime, throwTimer, foodTimer, invuln, shake;
   let chargeTime; // tempo desde o último raio (a barra de força enche no ritmo dele)
   let endlessLv = 0;
+  let assist = 0; // nível de ajuda atual (jogo normal)
+  const ajuda = () => (mode === 'normal' ? assist : 0);
   let power, goldTimer, sickTimer, introTimer, specialT, beamPts, beamJitter;
   let score, gifts, ze, zeTimer, giftTimer, splats, blobs, irma, irmaTimer, notes;
   let attacks, puddles, attackTimer, attackCount, seenAttacks, slipTimer, slowTimer;
@@ -694,7 +699,7 @@
   // Velocidade dos itens: a da fase; no infinito, sobe com o nível
   const infSpeed = () => Math.min(INF.VEL_TETO, 1 + INF.VEL_POR_SEG * phaseTime);
   const infGap = () => Math.max(INF.ATAQUE_MIN, INF.ATAQUE_INICIO - INF.ATAQUE_POR_SEG * phaseTime);
-  const spd = () => PHASES[phase].speed * (mode === 'endless' ? infSpeed() : 1);
+  const spd = () => PHASES[phase].speed * (mode === 'endless' ? infSpeed() : 1 - AJUDA.VEL * ajuda());
   // Ajudantes aparecem menos conforme a partida avança
   const helperGap = () => INF.AJUDANTES_SEG * (1 + phaseTime / 60) * (0.8 + Math.random() * 0.4);
 
@@ -837,7 +842,7 @@
     shake = 0;
     invuln = 0;
     score = checkpointScore;
-    lives = MAX_LIVES;
+    lives = MAX_LIVES + Math.min(ajuda(), AJUDA.VIDAS_EXTRA); // quem perde muito ganha corações extras
     startPhase(checkpointPhase);
   }
   againBtn.addEventListener('click', () => (mode === 'normal' ? retryFromCheckpoint() : startGame(mode)));
@@ -848,6 +853,7 @@
 
   function startGame(m) {
     mode = m;
+    assist = 0;
     const typed = nameInput.value.trim().slice(0, 12);
     playerName = cleanName(typed); // vazio vira "Jogador"
     store.set('gioNoelNome', typed); // já vem preenchido da próxima vez
@@ -908,7 +914,7 @@
     if (player.x > W - SPRITE) return [player.x, player.x - W];
     return [player.x];
   }
-  const hitboxes = () => playerXs().map((x) => ({ x: x + 12, y: player.y + 10, w: SPRITE - 24, h: SPRITE - 16 }));
+  const hitboxes = () => playerXs().map((x) => { const k = AJUDA.HITBOX * ajuda(); return { x: x + 12 + k, y: player.y + 10 + k, w: SPRITE - 24 - 2 * k, h: SPRITE - 16 - 2 * k }; });
   const catchBoxes = () => playerXs().map((x) => ({ x: x + 4, y: player.y + 4, w: SPRITE - 8, h: SPRITE - 8 }));
   const overlapAny = (boxes, x, y, w, h) => boxes.some((b) => overlap(b, x, y, w, h));
   const overlap = (a, x, y, w, h) => x < a.x + a.w && x + w > a.x && y < a.y + a.h && y + h > a.y;
@@ -1054,6 +1060,7 @@
       if (mode === 'endless') {
         villainReturns(); // no infinito não tem próxima fase: o vilão volta
       } else if (phase < 3) {
+        assist = Math.max(0, assist - 1); // passou de fase: a ajuda diminui
         startPhase(phase + 1);
       } else {
         state = 'win';
@@ -1455,7 +1462,11 @@
     addPopup(text, '#ff3b3b');
     Audio8.sfx('hit');
     if (navigator.vibrate) navigator.vibrate(120);
-    if (lives <= 0) { state = 'dying'; dyingT = 0; drag = null; Audio8.jingle('lose'); return true; }
+    if (lives <= 0) {
+      if (mode === 'normal') assist = Math.min(AJUDA.MAX, assist + 1); // perdeu: a ajuda sobe
+      state = 'dying'; dyingT = 0; drag = null; Audio8.jingle('lose');
+      return true;
+    }
     return false;
   }
 
@@ -1590,14 +1601,14 @@
     if (throwTimer <= 0) {
       throwCup();
       if (phase === 3 && Math.random() < 0.1) setTimeout(() => state === 'playing' && throwCup(), 200);
-      throwTimer = Math.max(P.throwEvery * 0.7, P.throwEvery - phaseTime * 0.01) * (0.8 + Math.random() * 0.4);
+      throwTimer = Math.max(P.throwEvery * 0.7, P.throwEvery - phaseTime * 0.01) * (0.8 + Math.random() * 0.4) * (1 + AJUDA.COPOS * ajuda());
     }
 
     // Comidas caem do céu
     foodTimer -= dt;
     if (foodTimer <= 0) {
       dropFood();
-      foodTimer = P.foodEvery * (0.8 + Math.random() * 0.5);
+      foodTimer = P.foodEvery * (0.8 + Math.random() * 0.5) * (1 - AJUDA.COMIDA * ajuda());
     }
 
     // Ataque especial da fase: aviso "!" e depois o lançamento

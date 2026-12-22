@@ -17,6 +17,12 @@ Como publicar: veja [DEPLOY.md](DEPLOY.md).
 - Música do infinito: 3 músicas 8 bits originais (fliperama, funk, corrida), geradas em `audio.js`, cada uma toca 2 vezes e passa para a próxima.
 - Nome e recorde ficam só no aparelho (localStorage). Cada nome (sem diferenciar maiúsculas) tem o seu recorde.
 
+## Ajuda automática (jogo normal)
+
+- A dificuldade base não muda. Cada derrota sobe 1 nível de ajuda (máx. 4) e cada fase vencida desce 1; começar do zero a reinicia.
+- Por nível: itens 7% mais lentos, copos 10% menos frequentes, comida 8% mais frequente, hitbox 1 px menor por lado. Ao tentar de novo, ganha até +2 corações.
+- Ajustável em `AJUDA`, no topo de `game.js`. O infinito não tem ajuda.
+
 ## CONFIG (no topo de `game.js`)
 
 - `DURACAO_JOGO_MIN`: duração das 3 fases (1 para testes, 2.5 na versão final).
