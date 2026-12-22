@@ -17,6 +17,11 @@ Como publicar: veja [DEPLOY.md](DEPLOY.md).
 - Música do infinito: 3 músicas 8 bits originais (fliperama, funk, corrida), geradas em `audio.js`, cada uma toca 2 vezes e passa para a próxima.
 - Nome e recorde ficam só no aparelho (localStorage). Cada nome (sem diferenciar maiúsculas) tem o seu recorde.
 
+## Voz do Gio
+
+- `assets/voz_bom_guri.mp3`: ao vencer cada fase do jogo normal.
+- `assets/voz_presente.mp3`: quando o Zé transforma tudo em presente (normal e infinito).
+
 ## Ajuda automática (jogo normal)
 
 - A dificuldade base não muda. Cada derrota sobe 1 nível de ajuda (máx. 4) e cada fase vencida desce 1; começar do zero a reinicia.
