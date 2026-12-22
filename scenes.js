@@ -254,4 +254,109 @@ const SCENES = [
       };
     },
   },
+  // Paula Ramos Esporte Clube: portaria com marquise curva, guarita redonda e palmeiras
+  {
+    id: 'paularamos',
+    criar({ W, H, ctx, makeBg, drawText, tempo }) {
+      const bg = makeBg((g, R, rnd) => {
+        ['#10142c', '#141934', '#181d3a', '#1c213f'].forEach((c, i) => R(0, i * 30, W, 30, c));
+        for (let i = 0; i < 20; i++) R(Math.floor(rnd() * W), Math.floor(rnd() * 40), 1, 1, '#4a4a70');
+        // Prédios dos lados, com janelas acesas
+        [[0, 30, 50, 190], [166, 20, 50, 200]].forEach(([x, y, w, h]) => {
+          R(x, y, w, h, '#262a44');
+          for (let yy = y + 6; yy < y + h - 6; yy += 14) for (let xx = x + 5; xx < x + w - 6; xx += 12) R(xx, yy, 7, 8, rnd() < 0.4 ? '#6a5a3a' : '#171a2e');
+          for (let yy = y + 12; yy < y + h; yy += 14) R(x, yy, w, 1, '#323654'); // varandas
+        });
+        // Palmeiras ao fundo
+        [[62, 190], [150, 200]].forEach(([px, py]) => {
+          for (let y = py; y < 336; y++) R(px + (y % 11 < 5 ? 0 : 1), y, 3, 1, '#2e2420');
+          for (let k = 0; k < 7; k++) {
+            const a = -3.1 + k * 0.5;
+            for (let d = 0; d < 20; d++) R(Math.round(px + 1 + Math.cos(a) * d), Math.round(py + Math.sin(a) * d * 0.7 + d * d / 40), 3, 1, d % 4 === 3 ? '#14301f' : '#1c3d28');
+          }
+        });
+        // Rua com faixas ao fundo
+        R(0, 336, W, H - 336, '#23232e');
+        R(0, 336, W, 2, '#34343f');
+        for (let x = 6; x < W; x += 24) R(x, 360, 12, 3, '#6a6a70'); // faixa de pedestres
+        // Guarita redonda
+        R(86, 150, 44, 186, '#4a4036');
+        for (let y = 150; y < 336; y += 4) R(86, y, 44, 1, '#42382f');
+        R(90, 196, 36, 70, '#10141c');
+        for (let x = 96; x < 126; x += 9) R(x, 196, 1, 70, '#2a3040');
+        R(84, 146, 48, 6, '#5a4e42');
+        // Marquise (faixa curva) e pilares
+        R(6, 84, W - 12, 52, '#5a5a66');
+        R(10, 88, W - 20, 44, '#6c6c78');
+        R(6, 132, W - 12, 4, '#3e3e4a');
+        R(24, 136, 14, 200, '#3c342e'); R(178, 136, 14, 200, '#3c342e');
+        R(104, 136, 8, 14, '#6a6a76');
+        // Escudo simples (inventado): vermelho com faixa branca
+        for (let y = 0; y < 22; y++) { const w = Math.round(18 - Math.max(0, y - 12) * 1.4); R(32 + 9 - w / 2, 96 + y, w, 1, '#7a2a30'); }
+        for (let y = 2; y < 18; y++) R(32 + 3 + (y >> 1), 96 + y, 3, 1, '#b8b8c0');
+        // Portões brancos abertos
+        [[40, 150], [150, 150]].forEach(([x, y]) => {
+          R(x, y, 24, 186, '#2c2c3a');
+          for (let xx = x + 1; xx < x + 24; xx += 4) R(xx, y + 4, 2, 180, '#6a6a78');
+          R(x, y + 60, 24, 2, '#6a6a78'); R(x, y + 150, 24, 2, '#6a6a78');
+        });
+        // Canteiro verde na frente
+        R(82, 316, 52, 20, '#1c3324');
+        for (let i = 0; i < 40; i++) R(84 + Math.floor(rnd() * 48), 306 + Math.floor(rnd() * 28), 2, 5, rnd() < 0.5 ? '#2a4a30' : '#173020');
+        R(80, 334, 56, 2, '#3a3a42');
+      });
+      return () => {
+        ctx.drawImage(bg, 0, 0);
+        drawText('PAULA RAMOS', W / 2 + 10, 92, '#d8d8e2', 13, 'center', 1, '#2a2a36');
+        drawText('ESPORTE CLUBE', W / 2 + 10, 110, '#b8b8c6', 9, 'center', 1, '#2a2a36');
+        // Luz da guarita pisca de leve
+        ctx.fillStyle = Math.floor(tempo() * 1.2) % 5 === 0 ? 'rgba(255,200,120,0.10)' : 'rgba(255,200,120,0.05)';
+        ctx.fillRect(90, 196, 36, 70);
+      };
+    },
+  },
+  // CTC / UFSC: prédio de tijolo e concreto, totem azul, ciclovia de pedrinhas e árvores
+  {
+    id: 'ctc',
+    criar({ W, H, ctx, makeBg, drawText }) {
+      const bg = makeBg((g, R, rnd) => {
+        ['#141a38', '#1a2142', '#222a4c', '#2c3456', '#383e5c'].forEach((c, i) => R(0, i * 36, W, 36, c));
+        for (let i = 0; i < 16; i++) R(Math.floor(rnd() * W), Math.floor(rnd() * 70), 1, 1, '#5a5a80');
+        // Árvores ao fundo
+        for (let i = 0; i < 9; i++) {
+          const x = i * 26 - 6; const y = 110 + (i % 3) * 14;
+          R(x + 10, y + 20, 4, 200, '#2a221e');
+          for (let k = 0; k < 90; k++) R(x + Math.floor(rnd() * 34) - 4, y + Math.floor(rnd() * 40) - 10, 4, 3, rnd() < 0.5 ? '#14281c' : '#1a3322');
+        }
+        // Prédio com sacadas de concreto e tijolo
+        R(0, 90, 112, 246, '#4a3430');
+        for (let y = 96; y < 330; y += 6) { R(0, y, 112, 1, '#3e2a27'); for (let x = (y / 6) % 2 ? 0 : 5; x < 112; x += 10) R(x, y, 1, 6, '#3e2a27'); }
+        for (let f = 0; f < 4; f++) {
+          const y = 100 + f * 56;
+          R(0, y, 112, 7, '#5a5a62'); R(0, y + 7, 112, 1, '#3c3c44'); // laje
+          for (let x = 8; x < 104; x += 24) { R(x, y + 14, 16, 22, '#1c2230'); R(x + 7, y + 14, 2, 22, '#3a3a44'); }
+        }
+        R(0, 324, 112, 12, '#5a5a62');
+        // Totem azul (só texto, sem brasão)
+        R(138, 96, 64, 240, '#1c2a5a');
+        R(140, 98, 60, 236, '#233470');
+        R(138, 96, 64, 3, '#34478a'); R(138, 150, 64, 2, '#2c3e84'); R(138, 204, 64, 2, '#2c3e84');
+        R(112, 336 - 4, 90, 4, '#14142a');
+        // Poste de luz
+        R(124, 100, 3, 236, '#30303c'); R(120, 98, 11, 4, '#4a4a56');
+        // Chão: ciclovia de pedrinhas, faixa amarela e grama
+        R(0, 336, W, H - 336, '#3e3234');
+        for (let y = 340; y < H; y += 6) for (let x = (y / 6) % 2 ? 0 : 6; x < W; x += 12) R(x, y, 11, 1, '#2e2426');
+        R(0, 336, W, 2, '#54484a');
+        R(0, 372, W, 2, '#6a5a2a');
+        R(0, 378, W, 6, '#16301e');
+      });
+      return () => {
+        ctx.drawImage(bg, 0, 0);
+        drawText('CTC', 170, 108, '#e8e8f4', 20, 'center', 1, '#101a40');
+        drawText('CENTRO', 170, 134, '#aab4dc', 8, 'center', 1, '#101a40');
+        drawText('TECNOLÓGICO', 170, 144, '#aab4dc', 8, 'center', 1, '#101a40');
+      };
+    },
+  },
 ];
