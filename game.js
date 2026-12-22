@@ -1050,6 +1050,8 @@
       villain.vy = -40;
       if (navigator.vibrate) navigator.vibrate(200);
     }
+    // Venceu a fase: "Bom guri", logo depois da explosão
+    if (mode === 'normal' && crossed(BEAM_END + 0.55)) Audio8.voice('bomGuri');
     if (specialT > BEAM_END) {
       // Vilão foge voando para cima
       villain.vy -= 260 * dt;
@@ -1160,6 +1162,7 @@
     slowTimer = 0;
     addPopup('TINTA DO ZÉ!', '#ff7ce0', W / 2, ze.y - 12);
     Audio8.sfx('paint');
+    Audio8.voice('presente', 0.35); // "Vem resgatar seu presente"
   }
 
   function updateZe(dt) {

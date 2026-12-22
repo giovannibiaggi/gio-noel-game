@@ -159,6 +159,7 @@ const Audio8 = (() => {
       imag[k] = (1 - Math.cos(2 * Math.PI * k * 0.25)) / (k * Math.PI);
     }
     pulse25 = ac.createPeriodicWave(real, imag);
+    loadVoices();
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) ac.suspend(); else ac.resume();
@@ -405,6 +406,38 @@ const Audio8 = (() => {
     }
   }
 
+  // Voz do Gio (mp3 gravado): carrega no primeiro toque e baixa a música enquanto ele fala
+  const VOZES = { bomGuri: 'assets/voz_bom_guri.mp3', presente: 'assets/voz_presente.mp3' };
+  const VOZ_VOL = 0.7;
+  const MUSICA_VOL = 0.16;
+  const vozBuf = {};
+
+  function loadVoices() {
+    Object.entries(VOZES).forEach(([nome, url]) => {
+      fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((ab) => new Promise((ok, fail) => ac.decodeAudioData(ab, ok, fail)))
+        .then((b) => { vozBuf[nome] = b; })
+        .catch(() => { /* sem a voz, o jogo segue normal */ });
+    });
+  }
+
+  function voice(nome, atraso = 0) {
+    const b = vozBuf[nome];
+    if (!ac || muted || !b) return;
+    const t = ac.currentTime + 0.01 + atraso;
+    const s = ac.createBufferSource();
+    const g = ac.createGain();
+    s.buffer = b;
+    g.gain.value = VOZ_VOL;
+    s.connect(g).connect(master);
+    s.start(t);
+    const m = musicBus.gain;
+    m.cancelScheduledValues(ac.currentTime);
+    m.setTargetAtTime(MUSICA_VOL * 0.35, t, 0.04);
+    m.setTargetAtTime(MUSICA_VOL, t + b.duration, 0.15);
+  }
+
   // Vinhetas de fim: vitória (fanfarra curta) ou derrota
   function jingle(kind) {
     if (!ac) return;
@@ -427,7 +460,7 @@ const Audio8 = (() => {
   }
 
   return {
-    unlock, startMusic, stopMusic, setLevel, toggleMute, sfx, jingle,
+    unlock, startMusic, stopMusic, setLevel, toggleMute, sfx, voice, jingle,
     isMuted: () => muted,
   };
 })();
