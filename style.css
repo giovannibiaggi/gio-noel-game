@@ -1,10 +1,17 @@
+/* Fonte pixel com acentos, servida pelo próprio site (funciona offline) */
+@font-face {
+  font-family: "Jersey 10";
+  src: url("assets/fonts/jersey10.woff2") format("woff2");
+  font-display: swap;
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
   height: 100%;
   background: #0b0f2a;
   color: #fff;
-  font-family: "Press Start 2P", monospace;
+  font-family: "Jersey 10", monospace;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
@@ -21,8 +28,13 @@ html, body {
   justify-content: center;
 }
 
+/* Palco com a proporção do jogo (216 x 384); 1 px lógico = 100/216 cqw */
+#stage { position: relative; container-type: size; }
+
 #game {
   display: block;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   touch-action: none;
@@ -30,61 +42,162 @@ html, body {
   box-shadow: 0 0 0 4px #fff, 0 0 0 8px #c0182b;
 }
 
-.screen {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
-  text-align: center;
-  background: rgba(11, 15, 42, 0.92);
-}
-.hidden { display: none; }
-
-h1 { font-size: 26px; color: #ff3b3b; text-shadow: 3px 3px 0 #fff; line-height: 1.3; }
-h2 { font-size: 15px; color: #7cff6b; text-shadow: 2px 2px 0 #000; line-height: 1.4; }
-.sub { font-size: 10px; color: #ccc; }
-.story { font-size: 10px; line-height: 1.8; max-width: 320px; color: #e8e8ff; }
-.score { font-size: 13px; color: #ffd23f; line-height: 1.6; }
-
-.sprite-big {
-  width: 144px; height: 144px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-
-form { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; max-width: 300px; }
-label { font-size: 11px; color: #ffd23f; }
-
-input {
-  width: 100%;
-  font-family: inherit;
-  font-size: 16px; /* 16px evita zoom automático no iOS */
-  text-align: center;
-  text-transform: uppercase;
-  padding: 12px;
-  border: 4px solid #fff;
-  border-radius: 0;
-  background: #000;
-  color: #fff;
-  outline: none;
-  -webkit-user-select: text;
-  user-select: text;
-}
-input:focus { border-color: #7cff6b; }
+.hidden { display: none !important; }
 
 button {
   font-family: inherit;
-  font-size: 14px;
-  padding: 14px 22px;
+  color: #fff;
+  background: #c0182b;
   border: 4px solid #fff;
   border-radius: 0;
-  background: #c0182b;
-  color: #fff;
   box-shadow: 4px 4px 0 #000;
   cursor: pointer;
 }
 button:active { transform: translate(4px, 4px); box-shadow: none; }
+
+/* ---------- Capa: nome e botões no rodapé do palco ---------- */
+#start-screen {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 2%;
+  height: 21%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+}
+#name-form { width: 100%; display: flex; flex-direction: column; gap: 2.4cqw; }
+.row { display: flex; gap: 2.4cqw; align-items: stretch; }
+.name-row { align-items: center; }
+#name-form .row:has(#endless-btn.hidden) { justify-content: center; } /* JOGAR sozinho: no meio */
+#name-form label {
+  font-size: 8cqw;
+  line-height: 1;
+  color: #ffd23f;
+  text-shadow: 0.46cqw 0.46cqw 0 #7a1030;
+}
+#player-name {
+  flex: 1;
+  min-width: 0;
+  font-family: inherit;
+  font-size: max(16px, 8cqw); /* 16px ou mais evita o zoom automático do iPhone */
+  line-height: 1;
+  text-align: center;
+  padding: 1.2cqw 2cqw;
+  color: #fff;
+  background: #0b0f2a;
+  border: 0.93cqw solid #fff;
+  border-radius: 0;
+  box-shadow: 0.93cqw 0.93cqw 0 #000;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+#player-name::placeholder { color: #6a74a8; }
+#player-name:focus { border-color: #ffd700; }
+#name-form button {
+  font-size: 8.4cqw;
+  line-height: 1;
+  padding: 1.6cqw 3cqw;
+  border-width: 0.93cqw;
+  box-shadow: 0.93cqw 0.93cqw 0 #000;
+  text-shadow: 0.46cqw 0.46cqw 0 #7a1030;
+}
+#name-form #endless-btn { background: #2e6ee8; font-size: 5cqw; padding: 1.4cqw 2.4cqw; text-shadow: 0.46cqw 0.46cqw 0 #0b2a6e; }
+#endless-info {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  white-space: pre-line;
+  text-align: center;
+  font-size: 5.6cqw;
+  line-height: 1;
+  color: #ffd700;
+  text-shadow: 0.46cqw 0.46cqw 0 #000;
+}
+#name-form button:focus-visible, #mute-btn:focus-visible, #end-screen button:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
+
+/* ---------- Botão de som ---------- */
+#mute-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 10;
+  width: 10.2%;       /* 22 px lógicos de 216 */
+  aspect-ratio: 1;
+  padding: 1.6%;
+  border: 2px solid #fff;
+  box-shadow: none;
+  line-height: 0;
+}
+#mute-btn svg { width: 100%; height: 100%; }
+#mute-btn .icon-off { display: none; }
+#mute-btn.muted .icon-on { display: none; }
+#mute-btn.muted .icon-off { display: block; }
+#mute-btn:active { transform: none; }
+
+/* ---------- Tela de fim ---------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.6cqw;
+  padding: 5cqw 5cqw calc(5cqw + env(safe-area-inset-bottom));
+  text-align: center;
+  background: rgba(11, 15, 42, 0.92);
+}
+.score-label { font-size: 7.7cqw; line-height: 1; color: #ffd23f; }
+.score-big { font-size: 22cqw; line-height: 0.9; color: #fff; text-shadow: 1cqw 1cqw 0 #c0182b; }
+.record { font-size: 6.2cqw; line-height: 1.15; max-width: 87cqw; color: #e8e8ff; }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 3cqw; }
+.actions button:not(.link-btn) { font-size: 5.6cqw; line-height: 1; padding: 2.8cqw 3.5cqw; min-width: 66cqw; max-width: 90cqw; white-space: nowrap; border-width: 0.8cqw; box-shadow: 1cqw 1cqw 0 #000; }
+.actions .blue { background: #2e6ee8; text-shadow: 2px 2px 0 #0b2a6e; }
+.win-title { font-size: 11.3cqw; line-height: 1; color: #ffd700; text-shadow: 3px 3px 0 #c0182b; }
+.unlock { margin-top: 2cqw; font-size: 6.7cqw; line-height: 1; color: #9ad8ff; animation: blink 0.9s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+.link-btn {
+  font-size: 5.6cqw;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #9ad8ff;
+  text-decoration: underline;
+  padding: 6px 10px;
+}
+.link-btn:active { transform: none; }
+
+/* NOVO RECORDE: brilho dourado bobo, que balança e cintila */
+.new-record {
+  position: relative;
+  font-size: 11.3cqw;
+  line-height: 1;
+  color: #ffd700;
+  background: linear-gradient(100deg, #ffb300 20%, #fff6b0 40%, #ffd700 50%, #ffb300 70%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(3px 3px 0 #7a1030);
+  animation: shine 1.1s linear infinite, wobble 0.5s ease-in-out infinite alternate;
+}
+.new-record::before, .new-record::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: #fff;
+  box-shadow: 10px -12px 0 #ffd700, -8px 14px 0 #fff3a0;
+  animation: twinkle 0.6s steps(2) infinite;
+}
+.new-record::before { left: -14px; top: 4px; }
+.new-record::after { right: -10px; bottom: 2px; animation-delay: 0.3s; }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@keyframes wobble { from { transform: rotate(-4deg) scale(1); } to { transform: rotate(4deg) scale(1.1); } }
+@keyframes twinkle { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .new-record, .new-record::before, .new-record::after, .unlock { animation: none; }
+}

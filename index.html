@@ -2,43 +2,69 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Gio Noel salva o Natal</title>
+  <meta name="description" content="Jogo de Natal em 8 bits: ajude o Gio Noel a vencer o Doutor Varicocele.">
   <meta name="theme-color" content="#0b0f2a">
-  <title>Gio Noel contra o Doutor Varicocele</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gio Noel">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="preload" href="assets/fonts/jersey10.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="app">
-    <canvas id="game" width="216" height="384"></canvas>
+    <div id="stage">
+      <canvas id="game" width="216" height="384"></canvas>
+      <button id="mute-btn" type="button" aria-label="Ligar ou desligar o som">
+        <svg class="icon-on" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="4" width="2" height="3"/><rect x="3" y="3" width="1" height="5"/><rect x="4" y="2" width="1" height="7"/><rect x="5" y="1" width="1" height="9"/><rect x="7" y="4" width="1" height="3"/><rect x="9" y="2" width="1" height="7"/></svg>
+        <svg class="icon-off" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="4" width="2" height="3"/><rect x="3" y="3" width="1" height="5"/><rect x="4" y="2" width="1" height="7"/><rect x="5" y="1" width="1" height="9"/><rect x="7" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="8" y="4" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/></svg>
+      </button>
 
-    <!-- Tela inicial -->
-    <section id="start-screen" class="screen">
-      <h1>GIO NOEL</h1>
-      <p class="sub">contra o</p>
-      <h2>DOUTOR VARICOCELE</h2>
-      <img src="assets/gio_noel.png" alt="Gio Noel" class="sprite-big">
-      <p class="story">O Doutor Varicocele quer acabar com o Natal! Ajude o Gio Noel a desviar dos copos de café.</p>
-      <form id="name-form" autocomplete="off">
-        <label for="player-name">Qual é o seu nome?</label>
-        <input id="player-name" type="text" maxlength="12" placeholder="SEU NOME" required>
-        <button type="submit">JOGAR</button>
-      </form>
-    </section>
+      <!-- Capa: o cenário é desenhado no canvas; aqui só o nome e os botões -->
+      <section id="start-screen">
+        <form id="name-form" autocomplete="off">
+          <div class="row name-row">
+            <label for="player-name">Nome</label>
+            <input id="player-name" type="text" maxlength="12" placeholder="Jogador" enterkeyhint="go">
+          </div>
+          <div class="row">
+            <button type="submit" id="play-btn">JOGAR</button>
+            <button type="button" id="endless-btn" class="hidden">MODO<br>INFINITO</button>
+            <p id="endless-info" class="hidden" aria-live="polite"></p>
+          </div>
+        </form>
+      </section>
 
-    <!-- Tela de fim -->
-    <section id="end-screen" class="screen hidden">
-      <h1>FIM DE JOGO</h1>
-      <img src="assets/doutor_varicocele.png" alt="Doutor Varicocele" class="sprite-big">
-      <p id="end-message" class="story"></p>
-      <p id="end-score" class="score"></p>
-      <button id="again-btn" type="button">JOGAR DE NOVO</button>
-    </section>
+      <!-- Tela de fim -->
+      <section id="end-screen" class="screen hidden">
+        <div id="win-head" class="hidden">
+          <p class="win-title">Você salvou o Natal!</p>
+          <p class="unlock">Modo infinito desbloqueado!</p>
+        </div>
+        <p class="score-label">PONTUAÇÃO</p>
+        <p id="end-score" class="score-big"></p>
+        <p id="end-record" class="record hidden"></p>
+        <p id="end-new" class="new-record hidden">NOVO RECORDE!</p>
+        <div id="end-actions" class="actions">
+          <button id="again-btn" type="button">JOGAR DE NOVO</button>
+          <button id="menu-btn" type="button" class="link-btn">Voltar à capa</button>
+        </div>
+        <div id="win-actions" class="actions hidden">
+          <button id="win-endless-btn" type="button" class="blue">JOGAR INFINITO</button>
+          <button id="win-again-btn" type="button">JOGAR AS FASES DE NOVO</button>
+          <button id="win-exit-btn" type="button" class="link-btn">Sair</button>
+        </div>
+      </section>
+    </div>
+
   </div>
+  <script src="audio.js"></script>
+  <script src="scenes.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
