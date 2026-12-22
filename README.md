@@ -13,8 +13,8 @@ Como publicar: veja [DEPLOY.md](DEPLOY.md).
 
 - Ao vencer a fase 3 aparece "Você salvou o Natal!" e o modo infinito é liberado (guardado no aparelho). A capa passa a mostrar o botão **Modo infinito**.
 - No infinito: sem fim. A dificuldade sobe sem parar com o tempo t da partida (ajustável em `CONFIG.INFINITO`, no topo de `game.js`): itens mais rápidos (até 2,5x), ataques mais frequentes e, a cada 30 s, um nível novo com um padrão novo (duplo, em onda, lateral). Zé e a irmã aparecem cada vez menos. Cada raio vale +200. Perdeu os corações, acabou.
-- Cenários do infinito: trocam a cada 45 s (sala, DMEC, praia, tabacaria). Ficam em `scenes.js`: para criar outro, acrescente um item na lista `SCENES` com a função de desenho.
-- Música do infinito: `assets/modo_infinito.mp3`, em loop sem emenda.
+- Cenários do infinito: trocam a cada 45 s (DMEC, praia, tabacaria, fliperama, espaço; só cenários próprios, sem a sala). Ficam em `scenes.js`: para criar outro, acrescente um item na lista `SCENES` com a função de desenho.
+- Música do infinito: 3 músicas 8 bits originais (fliperama, funk, corrida), geradas em `audio.js`, cada uma toca 2 vezes e passa para a próxima.
 - Nome e recorde ficam só no aparelho (localStorage). Cada nome (sem diferenciar maiúsculas) tem o seu recorde.
 
 ## CONFIG (no topo de `game.js`)

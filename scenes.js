@@ -27,8 +27,6 @@ function scenePalm(R, bx, base, tx, top) {
 }
 
 const SCENES = [
-  // Sem criar: usa o cenário da fase 1 (sala de Natal)
-  { id: 'sala' },
   // DMEC: logo em 8 bits, bordô e dourado, quadra e estrelas
   {
     id: 'dmec',
@@ -175,6 +173,84 @@ const SCENES = [
         // Luz quente da vitrine
         ctx.fillStyle = 'rgba(255, 190, 110, 0.05)';
         ctx.fillRect(16, 176, 120, 132);
+      };
+    },
+  },
+  // Fliperama: máquinas com telas piscando e piso neon
+  {
+    id: 'fliperama',
+    criar({ W, H, ctx, makeBg, tempo }) {
+      const cabs = [[10, 232], [62, 214], [114, 232], [166, 214]]; // x, topo
+      const bg = makeBg((g, R, rnd) => {
+        ['#120d22', '#150f27', '#18112c', '#1b1331'].forEach((c, i) => R(0, i * 84, W, 84, c));
+        // Faixas de neon na parede
+        R(0, 70, W, 2, '#5a2a6a'); R(0, 74, W, 1, '#2a4a6a');
+        R(0, 150, W, 2, '#2a4a6a'); R(0, 154, W, 1, '#5a2a6a');
+        for (let i = 0; i < 30; i++) R(Math.floor(rnd() * W), 20 + Math.floor(rnd() * 40), 1, 1, '#3a3060');
+        // Piso de carpete com losangos
+        R(0, 336, W, H - 336, '#1a1530');
+        for (let y = 340; y < H; y += 8) for (let x = (y / 8) % 2 ? 0 : 6; x < W; x += 12) R(x, y, 3, 3, '#2a2250');
+        R(0, 336, W, 2, '#4a3a7a');
+        // Gabinetes
+        cabs.forEach(([x, top]) => {
+          R(x, top, 40, 336 - top, '#261c3a');
+          R(x + 2, top + 2, 36, 8, '#3a2a5a'); // letreiro
+          R(x + 5, top + 14, 30, 36, '#0e0c1a'); // moldura da tela
+          R(x - 2, top + 56, 44, 6, '#3a2a5a'); // painel
+          R(x + 8, top + 60, 3, 3, '#6a2a2a'); R(x + 14, top + 60, 3, 3, '#2a5a6a');
+          R(x + 26, top + 58, 8, 2, '#5a4a2a');
+          R(x + 4, 336 - 4, 32, 4, '#1a1228');
+        });
+      });
+      const cores = ['#2a5a6a', '#6a2a5a', '#4a6a2a', '#6a5a2a'];
+      return () => {
+        ctx.drawImage(bg, 0, 0);
+        cabs.forEach(([x, top], i) => {
+          const f = Math.floor(tempo() * 3 + i * 2) % 4;
+          ctx.fillStyle = cores[(f + i) % 4];
+          ctx.fillRect(x + 7, top + 16, 26, 32);
+          ctx.fillStyle = '#0e0c1a'; // bichinhos andando na tela
+          ctx.fillRect(x + 9 + ((f * 6) % 20), top + 22 + (i % 2) * 10, 4, 4);
+          ctx.fillRect(x + 25 - ((f * 5) % 16), top + 38, 4, 4);
+          ctx.fillStyle = 'rgba(120,80,200,0.05)'; // brilho no chão
+          ctx.fillRect(x - 4, 336, 48, 6);
+        });
+        if (Math.floor(tempo() * 2) % 2) { ctx.fillStyle = '#7a3a8a'; ctx.fillRect(0, 70, W, 2); } // neon pisca
+      };
+    },
+  },
+  // Espaço: estrelas descendo, planeta com anel e chão de lua
+  {
+    id: 'espaco',
+    criar({ W, H, ctx, makeBg, tempo }) {
+      const bg = makeBg((g, R, rnd) => {
+        ['#070a1c', '#0a0e24', '#0d1229', '#10152e'].forEach((c, i) => R(0, i * 84, W, 84, c));
+        // Planeta com anel
+        const cx = 150; const cy = 120; const r = 34;
+        for (let y = -r; y <= r; y++) {
+          const w = Math.round(Math.sqrt(r * r - y * y));
+          R(cx - w, cy + y, w * 2, 1, y < -10 ? '#3a3a6a' : y < 12 ? '#34325a' : '#2a284a');
+        }
+        for (let i = 0; i < 6; i++) R(cx - 20 + ((i * 11) % 30), cy - 20 + i * 7, 8, 2, '#2a284a');
+        for (let x = -52; x <= 52; x++) {
+          const yy = Math.round(Math.sqrt(Math.max(0, 1 - (x * x) / (52 * 52))) * 9);
+          if (Math.abs(x) > 34 || yy > 6) R(cx + x, cy + 10 - Math.round(x / 7) + yy * 0, 1, 2, '#6a5a7a');
+        }
+        // Lua ao fundo e chão lunar com crateras
+        R(30, 70, 16, 16, '#4a4a60'); R(34, 74, 4, 4, '#3a3a50');
+        R(0, 336, W, H - 336, '#2a2a3a');
+        for (let i = 0; i < 70; i++) R(Math.floor(rnd() * W), 340 + Math.floor(rnd() * 44), 2, 1, rnd() < 0.5 ? '#34344a' : '#20202e');
+        [[24, 350, 26], [120, 358, 34], [180, 346, 20]].forEach(([x, y, w]) => { R(x, y, w, 3, '#1e1e2c'); R(x + 2, y - 1, w - 4, 1, '#3a3a50'); });
+        R(0, 336, W, 2, '#3a3a50');
+      });
+      const stars = Array.from({ length: 50 }, () => ({ x: Math.random() * W, y: Math.random() * 336, v: 3 + Math.random() * 14 }));
+      return () => {
+        ctx.drawImage(bg, 0, 0);
+        stars.forEach((st) => {
+          const y = (st.y + tempo() * st.v) % 336;
+          ctx.fillStyle = st.v > 12 ? '#8a8ab0' : '#4a4a70';
+          ctx.fillRect(Math.round(st.x), Math.round(y), 1, st.v > 12 ? 2 : 1);
+        });
       };
     },
   },

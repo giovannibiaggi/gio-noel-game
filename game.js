@@ -852,7 +852,7 @@
     playerName = cleanName(typed); // vazio vira "Jogador"
     store.set('gioNoelNome', typed); // já vem preenchido da próxima vez
     nameInput.blur();
-    Audio8.startMusic(m === 'endless' ? 'infinito' : 1); // infinito: música própria em mp3
+    Audio8.startMusic(m === 'endless' ? 'infinito' : 1); // infinito: 3 músicas próprias em revezamento
     Audio8.unlock();
     resetGame();
     startScreen.classList.add('hidden');

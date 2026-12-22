@@ -1,5 +1,5 @@
 // Música e efeitos 8 bits gerados com Web Audio.
-// Só o modo infinito usa um arquivo: assets/modo_infinito.mp3, em loop.
+// O modo infinito tem 3 músicas originais 8 bits (fliperama, funk, corrida) que se revezam.
 // Uma música por fase, cada uma mais rápida que a anterior:
 //   1 sala: Noite Feliz (calma)  2 telhado: Bate o Sino (animada)
 //   3 consultório: tema original de chefão (tenso, baixo pulsante)
@@ -77,6 +77,59 @@ const Audio8 = (() => {
       chords: [45, 45, 41, 40, 45, 45, 46, 40],
     }),
   };
+
+
+  // Escreve melodia em texto: "E5:2 G5:2 .:4" (nota:duração em colcheias, "." = pausa)
+  const NOTA = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function notes(txt) {
+    return txt.trim().split(/\s+/).map((tk) => {
+      const [n, d] = tk.split(':');
+      if (n === '.') return [null, +d];
+      const m = /^([A-G])([#b]?)(\d)$/.exec(n);
+      return [12 * (+m[3] + 1) + NOTA[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0), +d];
+    });
+  }
+  // Acordes: raiz grave (MIDI) e 1 = menor
+  const CH = { C: [48, 0], Am: [45, 1], F: [41, 0], G: [43, 0], E: [40, 0], Em: [40, 1], D: [38, 0], B: [47, 0] };
+  const prog = (txt) => txt.trim().split(/\s+/).map((c) => CH[c]);
+
+  // Músicas originais do modo infinito (16 compassos de 8 colcheias cada)
+  const INF_ORDER = ['inf1', 'inf2', 'inf3'];
+  Object.assign(SONGS, {
+    // Fliperama: dó maior, alegre, arpejo e bateria
+    inf1: song({
+      style: 'arcade', bpm: 150, bar: 8,
+      melody: notes(`
+        E5:2 G5:2 E5:2 C5:2  A4:2 C5:2 E5:4  F5:2 A5:2 F5:2 C5:2  D5:2 B4:2 G4:4
+        E5:2 G5:2 C6:2 G5:2  A5:2 E5:2 C5:4  F5:2 E5:2 D5:2 C5:2  D5:4 G5:4
+        F5:2 F5:2 A5:2 F5:2  G5:2 G5:2 B5:2 G5:2  E5:2 E5:2 G5:2 E5:2  C5:2 E5:2 G5:2 C6:2
+        F5:2 A5:2 C6:2 A5:2  G5:2 B5:2 D6:2 B5:2  C6:4 G5:2 E5:2  G5:6 .:2`),
+      chords: prog('C Am F G  C Am F G  F G C Am  F G C C'),
+    }),
+    // Funk: lá menor, baixo sincopado
+    inf2: song({
+      style: 'funk', bpm: 132, bar: 8,
+      melody: notes(`
+        A4:1 .:1 C5:2 A4:1 .:1 E5:2  D5:1 .:1 C5:2 A4:2 G4:2  A4:1 .:1 C5:1 .:1 F5:2 E5:2  D5:2 B4:2 G4:4
+        A4:1 .:1 C5:2 A4:1 .:1 E5:2  G5:2 E5:2 C5:2 A4:2  F5:1 .:1 A5:1 .:1 C6:2 A5:2  E5:2 G#5:2 B5:4
+        C6:2 A5:2 F5:2 A5:2  D6:2 B5:2 G5:2 B5:2  A5:2 C6:2 E6:2 C6:2  B5:2 G#5:2 E5:4
+        F5:2 A5:2 C6:4  G5:2 B5:2 D6:4  E6:2 C6:2 A5:2 E5:2  E5:1 G#5:1 B5:2 E6:4`),
+      chords: prog('Am Am F G  Am Am F E  F G Am E  F G Am E'),
+    }),
+    // Corrida: mi menor, rápida, baixo em oitavas
+    inf3: song({
+      style: 'rush', bpm: 168, bar: 8,
+      melody: notes(`
+        E5:1 G5:1 B5:1 G5:1 E5:1 G5:1 B5:2  C5:1 E5:1 G5:1 E5:1 C5:1 E5:1 G5:2  B4:1 D5:1 G5:1 D5:1 B4:1 D5:1 G5:2  A4:1 D5:1 F#5:1 D5:1 A4:1 D5:1 F#5:2
+        E5:1 G5:1 B5:1 E6:1 B5:1 G5:1 B5:2  C6:1 G5:1 E5:1 G5:1 C6:2 G5:2  D6:1 B5:1 G5:1 B5:1 D6:2 B5:2  F#5:2 A5:2 D6:4
+        C6:2 B5:2 A5:2 G5:2  F#5:2 A5:2 D6:2 A5:2  G5:2 B5:2 E6:4  E6:1 D6:1 B5:1 G5:1 E5:4
+        C6:2 E6:2 G6:4  F#6:2 D6:2 A5:4  B5:2 D#6:2 F#6:2 D#6:2  B5:1 .:1 B5:1 .:1 B5:4`),
+      chords: prog('Em C G D  Em C D D  C D Em Em  C D B B'),
+    }),
+  });
+  let infMode = false;
+  let infIdx = 0;
+  let infRep = 0;
 
   function init() {
     if (ac) return;
@@ -163,8 +216,12 @@ const Audio8 = (() => {
     const sg = SONGS[level];
     const m = sg.at[s];
     const bar = Math.floor(s / sg.bar);
-    const root = sg.chords[bar % sg.chords.length];
+    const ch = sg.chords[bar % sg.chords.length];
+    const root = Array.isArray(ch) ? ch[0] : ch;
+    const minor = Array.isArray(ch) && ch[1] === 1;
     const pos = s % sg.bar;
+    const arp = 60 + (root % 12); // acorde em volta do dó central, para o arpejo
+    const tri = [arp, arp + (minor ? 3 : 4), arp + 7, arp + 12];
 
     if (sg.style === 'calm') {
       // Melodia suave (triângulo) e valsa "um-pá-pá" no grave
@@ -184,6 +241,34 @@ const Audio8 = (() => {
       if (pos % 2 === 1) noise(t, 0.03, 0.25, 'highpass', 7000, musicBus);
       if (pos % 4 === 0) kick(t, musicBus);
       if (pos === 4) tone(freq(96), t, 0.12, 'triangle', 0.15, musicBus);
+    } else if (sg.style === 'arcade') {
+      // Fliperama: melodia de pulso, arpejo rápido, baixo saltitante, bateria
+      if (m) tone(freq(m[0]), t, m[1] * spb * 0.85, 'pulse', 0.42, musicBus);
+      tone(freq(tri[pos % 4] + 12), t, spb * 0.6, 'pulse', 0.09, musicBus);
+      if (pos % 2 === 0) tone(freq(pos % 4 === 0 ? root : root + 12), t, spb * 1.6, 'triangle', 0.7, musicBus);
+      if (pos % 4 === 0) kick(t, musicBus);
+      if (pos === 2 || pos === 6) noise(t, 0.09, 0.32, 'bandpass', 2200, musicBus);
+      noise(t, 0.02, 0.1, 'highpass', 8000, musicBus);
+    } else if (sg.style === 'funk') {
+      // Funk: baixo sincopado, acordes curtos na contratempo, chimbal aberto
+      if (m) tone(freq(m[0]), t, m[1] * spb * 0.8, 'pulse', 0.45, musicBus);
+      if (pos === 0 || pos === 3 || pos === 6) tone(freq(root + 12), t, spb * 1.2, 'triangle', 0.8, musicBus);
+      if (pos === 5 || pos === 7) tone(freq(root + 24), t, spb * 0.5, 'square', 0.18, musicBus, freq(root + 19));
+      if (pos === 2 || pos === 6) { tone(freq(tri[1]), t, spb * 0.5, 'pulse', 0.12, musicBus); tone(freq(tri[2]), t, spb * 0.5, 'pulse', 0.12, musicBus); }
+      if (pos === 0 || pos === 3) kick(t, musicBus);
+      if (pos === 4) noise(t, 0.12, 0.38, 'bandpass', 1600, musicBus);
+      noise(t, pos % 2 ? 0.06 : 0.025, pos % 2 ? 0.22 : 0.12, 'highpass', 7500, musicBus);
+    } else if (sg.style === 'rush') {
+      // Corrida: baixo em oitavas, bumbo em quatro, caixa e eco da melodia
+      if (m) {
+        tone(freq(m[0]), t, m[1] * spb * 0.8, 'pulse', 0.4, musicBus);
+        tone(freq(m[0]), t + spb * 1.5, spb, 'pulse', 0.1, musicBus); // eco
+      }
+      tone(freq(pos % 2 ? root + 12 : root), t, spb * 0.6, 'sawtooth', 0.3, musicBus);
+      if (pos % 2 === 0) kick(t, musicBus);
+      if (pos % 4 === 2) noise(t, 0.1, 0.4, 'bandpass', 2000, musicBus);
+      if (bar % 4 === 3 && pos >= 6) noise(t, 0.05, 0.3, 'bandpass', 2600, musicBus); // virada
+      noise(t, 0.02, 0.12, 'highpass', 9000, musicBus);
     } else {
       // Chefão: baixo pulsante em toda colcheia, bateria cheia, melodia tensa
       if (m) tone(freq(m[0]), t, m[1] * spb * 0.8, 'pulse', 0.45, musicBus);
@@ -198,95 +283,25 @@ const Audio8 = (() => {
 
   function scheduler() {
     if (!musicOn) return;
-    const sg = SONGS[level];
-    const spb = 60 / sg.bpm / 2;
     if (nextTime < ac.currentTime) nextTime = ac.currentTime + 0.05;
     while (nextTime < ac.currentTime + 0.15) {
-      playStep(step % sg.steps, nextTime, spb);
+      const sg = SONGS[level];
+      const spb = 60 / sg.bpm / 2;
+      playStep(step, nextTime, spb);
       nextTime += spb;
-      step = (step + 1) % sg.steps;
-    }
-  }
-
-  // ---------- Música do modo infinito (mp3 em loop) ----------
-  // O mp3 traz silêncio de codificação nas pontas e a forma de onda não casa
-  // na emenda (estalo). Por isso: decodifica, corta o silêncio das pontas e
-  // mistura o final com o começo em 40 ms. O loop sai contínuo.
-  const LOOP_URL = 'assets/modo_infinito.mp3';
-  const LOOP_FADE = 0.04;
-  const LOOP_VOL = 0.55;
-  let loopBuf = null;
-  let loopLoading = null;
-  let loopSrc = null;
-  let loopGain = null;
-  let wantLoop = false;
-
-  function seamless(b) {
-    const sr = b.sampleRate;
-    const chs = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
-    const loud = (i) => chs.some((x) => Math.abs(x[i]) > 0.002);
-    const edge = Math.round(sr * 0.3); // corta no máximo 0,3 s de cada ponta
-    let s = 0;
-    let e = b.length - 1;
-    while (s < edge && !loud(s)) s++;
-    while (e > b.length - 1 - edge && !loud(e)) e--;
-    const n = Math.round(sr * LOOP_FADE);
-    const len = e - s + 1 - n;
-    const out = ac.createBuffer(chs.length, len, sr);
-    chs.forEach((x, c) => {
-      const y = out.getChannelData(c);
-      y.set(x.subarray(s, s + len));
-      // Começo = começo subindo + final descendo (mesma potência)
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI / 2;
-        y[i] = x[s + i] * Math.sin(a) + x[e - n + 1 + i] * Math.cos(a);
+      step++;
+      if (step >= sg.steps) {
+        step = 0;
+        // Infinito: cada música toca duas vezes e passa para a próxima
+        if (infMode && ++infRep >= 2) { infRep = 0; infIdx = (infIdx + 1) % INF_ORDER.length; level = INF_ORDER[infIdx]; }
       }
-    });
-    return out;
-  }
-
-  function loadLoop() {
-    if (loopBuf || loopLoading || !ac) return;
-    loopLoading = fetch(LOOP_URL)
-      .then((r) => r.arrayBuffer())
-      .then((ab) => new Promise((ok, fail) => ac.decodeAudioData(ab, ok, fail))) // forma antiga: Safari velho
-      .then((b) => { loopBuf = seamless(b); if (wantLoop) playLoop(); })
-      .catch(() => { loopLoading = null; });
-  }
-
-  function playLoop() {
-    if (!ac || !loopBuf || loopSrc) return;
-    loopGain = ac.createGain();
-    loopGain.gain.setValueAtTime(0.0001, ac.currentTime);
-    loopGain.gain.exponentialRampToValueAtTime(LOOP_VOL, ac.currentTime + 0.3);
-    loopGain.connect(master); // o mudo zera o master: vale para o mp3 também
-    loopSrc = ac.createBufferSource();
-    loopSrc.buffer = loopBuf;
-    loopSrc.loop = true;
-    loopSrc.connect(loopGain);
-    loopSrc.start(ac.currentTime + 0.02);
-  }
-
-  function stopLoop() {
-    wantLoop = false;
-    if (!loopSrc) return;
-    const t = ac.currentTime;
-    loopGain.gain.cancelScheduledValues(t);
-    loopGain.gain.setValueAtTime(loopGain.gain.value, t);
-    loopGain.gain.linearRampToValueAtTime(0, t + 0.08); // sem estalo ao parar
-    loopSrc.stop(t + 0.1);
-    loopSrc = null;
-  }
-
-  // lv: 1, 2, 3 (músicas 8 bits das fases) ou 'infinito' (o mp3)
-  function startMusic(lv = 1) {
-    if (lv === 'infinito') {
-      musicOn = false;
-      wantLoop = true;
-      if (loopBuf) playLoop(); else loadLoop();
-      return;
     }
-    stopLoop();
+  }
+
+  // lv: 1, 2, 3 (músicas das fases) ou 'infinito' (as 3 músicas do infinito, em revezamento)
+  function startMusic(lv = 1) {
+    infMode = lv === 'infinito';
+    if (infMode) { infIdx = Math.floor(Math.random() * INF_ORDER.length); infRep = 0; lv = INF_ORDER[infIdx]; }
     if (!ac) return;
     level = lv;
     step = 0;
@@ -295,7 +310,7 @@ const Audio8 = (() => {
     if (!timer) timer = setInterval(scheduler, 25);
   }
 
-  function stopMusic() { musicOn = false; stopLoop(); }
+  function stopMusic() { musicOn = false; }
 
   // Primeiro toque na tela: libera o áudio (exigência do iOS/Android) e começa a música
   function unlock() {
@@ -307,10 +322,10 @@ const Audio8 = (() => {
     b.buffer = ac.createBuffer(1, 1, 22050);
     b.connect(ac.destination);
     b.start(0);
-    if (wantLoop) { if (loopBuf) playLoop(); else loadLoop(); } else if (!musicOn) startMusic(level);
+    if (!musicOn) startMusic(infMode ? 'infinito' : level);
   }
 
-  function setLevel(lv) { if (lv !== level) { level = lv; step = 0; } }
+  function setLevel(lv) { if (!infMode && lv !== level) { level = lv; step = 0; } }
 
   function toggleMute() {
     muted = !muted;
