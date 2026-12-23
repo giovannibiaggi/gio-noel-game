@@ -136,6 +136,48 @@ button:active { transform: translate(4px, 4px); box-shadow: none; }
 #mute-btn.muted .icon-off { display: block; }
 #mute-btn:active { transform: none; }
 
+/* Capa: rever a abertura, discreto na neve acima do nome */
+#story-btn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 82%;
+  width: fit-content;
+  margin: 0 auto;
+  min-height: 44px;
+  padding: 0 4cqw;
+  font-size: 5.8cqw;
+  line-height: 1;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #35508f;
+}
+#story-btn::before { content: "\25B6"; font-size: 0.7em; margin-right: 1.2cqw; }
+#story-btn:active { transform: none; color: #c0182b; }
+
+/* Cutscenes: PULAR ao lado do botão de som, com área de toque de 44 px ou mais */
+#skip-btn {
+  position: absolute;
+  top: 0;
+  right: 10.6%;
+  z-index: 10;
+  min-width: 44px;
+  min-height: 44px;
+  height: 13cqw;
+  padding: 0 3cqw;
+  font-size: 7cqw;
+  line-height: 1;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #fff6e2;
+  text-shadow: 0.46cqw 0.46cqw 0 #000;
+}
+#skip-btn::after { content: " \00BB"; color: #ffd700; }
+#skip-btn:active { transform: none; color: #ffd700; }
+#skip-btn:focus-visible, #story-btn:focus-visible { outline: 3px solid #ffd700; outline-offset: -3px; }
+
 /* ---------- Tela de fim ---------- */
 .screen {
   position: absolute;

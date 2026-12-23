@@ -127,6 +127,61 @@ const Audio8 = (() => {
       chords: prog('Em C G D  Em C D D  C D Em Em  C D B B'),
     }),
   });
+  // Trilha original das cutscenes
+  Object.assign(SONGS, {
+    // Aconchego: valsinha de caixinha de música, em sol
+    aconchego: song({
+      style: 'caixinha', bpm: 104, bar: 6,
+      melody: notes(`
+        G5:2 B5:1 A5:2 G5:1  E5:3 D5:3  C5:2 E5:1 D5:2 C5:1  D5:6
+        G5:2 B5:1 D6:2 B5:1  A5:3 F#5:3  E5:2 G5:1 F#5:2 A5:1  G5:6`),
+      chords: prog('G Em C D  G D C G'),
+    }),
+    // Tensa: passos no escuro, em mi menor
+    tensa: song({
+      style: 'tensa', bpm: 96, bar: 8,
+      melody: notes('E4:3 .:1 F4:2 .:2  E4:2 D#4:4 .:2  E4:3 .:1 G4:2 F4:2  D#4:6 .:2'),
+      chords: prog('Em Em C B'),
+    }),
+    // Roubo: na ponta dos pés, em lá menor
+    roubo: song({
+      style: 'pontape', bpm: 138, bar: 8,
+      melody: notes(`
+        A4:1 .:1 C5:1 .:1 B4:1 .:1 G#4:1 .:1  A4:1 .:1 E5:1 .:1 D#5:2 .:2
+        D5:1 .:1 C5:1 .:1 B4:1 .:1 A4:1 .:1  G#4:1 B4:1 E5:1 .:1 E4:2 .:2`),
+      chords: prog('Am Am F E'),
+    }),
+    // Aventura: marcha para salvar o Natal, em dó
+    aventura: song({
+      style: 'heroi', bpm: 152, bar: 8,
+      melody: notes('C5:2 C5:1 D5:1 E5:2 G5:2  A5:3 G5:1 E5:4  F5:2 F5:1 E5:1 D5:2 F5:2  G5:3 A5:1 B5:4'),
+      chords: prog('C Am F G'),
+    }),
+    // Emotiva: lenta, em lá menor
+    emotiva: song({
+      style: 'emotiva', bpm: 72, bar: 8,
+      melody: notes('E5:3 D5:1 C5:4  D5:3 C5:1 A4:4  C5:3 B4:1 A4:2 C5:2  B4:8'),
+      chords: prog('Am F C E'),
+    }),
+    // Herói: fanfarra que cresce, em dó
+    heroi: song({
+      style: 'heroi', bpm: 116, bar: 8,
+      melody: notes(`
+        G4:2 C5:2 E5:4  D5:2 E5:1 F5:1 G5:4  A5:3 G5:1 F5:2 E5:2  D5:4 G5:4
+        C6:4 B5:2 A5:2  G5:3 E5:1 C5:4  F5:2 A5:2 G5:2 B5:2  C6:8`),
+      chords: prog('C G F G  Am C F C'),
+    }),
+    // Festa: ceia e créditos, em sol
+    festa: song({
+      style: 'happy', bpm: 146, bar: 8,
+      melody: notes(`
+        D5:1 G5:1 G5:2 B5:2 G5:2  A5:1 G5:1 E5:2 G5:4  C5:1 E5:1 G5:2 E5:2 C5:2  D5:2 F#5:2 A5:4
+        D5:1 G5:1 G5:2 B5:2 D6:2  C6:1 B5:1 A5:2 G5:2 E5:2  C6:2 B5:1 A5:1 F#5:2 A5:2  G5:6 .:2`),
+      chords: prog('G Em C D  G Em D G'),
+    }),
+  });
+  let emCena = false; // cutscene passando: a música é escolhida pela cena
+
   let infMode = false;
   let infIdx = 0;
   let infRep = 0;
@@ -242,6 +297,36 @@ const Audio8 = (() => {
       if (pos % 2 === 1) noise(t, 0.03, 0.25, 'highpass', 7000, musicBus);
       if (pos % 4 === 0) kick(t, musicBus);
       if (pos === 4) tone(freq(96), t, 0.12, 'triangle', 0.15, musicBus);
+    } else if (sg.style === 'caixinha') {
+      // Caixinha de música: melodia aguda que some e valsa bem leve
+      if (m) piano(freq(m[0]), t, m[1] * spb * 1.6, musicBus);
+      if (pos === 0) tone(freq(root + 12), t, spb * 2.6, 'triangle', 0.4, musicBus);
+      if (pos === 2 || pos === 4) { tone(freq(tri[1]), t, spb * 0.9, 'triangle', 0.16, musicBus); tone(freq(tri[2]), t, spb * 0.9, 'triangle', 0.16, musicBus); }
+    } else if (sg.style === 'tensa') {
+      // Tensa: coração batendo no grave e melodia baixinha
+      if (m) tone(freq(m[0]), t, m[1] * spb * 0.9, 'pulse', 0.22, musicBus);
+      if (pos === 0 || pos === 1) kick(t, musicBus);
+      if (pos % 4 === 0) tone(freq(root), t, spb * 3.4, 'triangle', 0.6, musicBus);
+      if (pos === 6) tone(freq(root + 25), t, spb * 1.8, 'triangle', 0.14, musicBus);
+    } else if (sg.style === 'pontape') {
+      // Na ponta dos pés: notas curtinhas e contrabaixo beliscado
+      if (m) tone(freq(m[0]), t, Math.min(m[1], 1) * spb * 0.5, 'pulse', 0.4, musicBus);
+      if (pos % 2 === 0) tone(freq(pos % 4 === 0 ? root + 12 : root + 19), t, spb * 0.6, 'triangle', 0.7, musicBus);
+      if (pos % 4 === 2) noise(t, 0.03, 0.18, 'highpass', 6000, musicBus);
+    } else if (sg.style === 'emotiva') {
+      // Emotiva: melodia sozinha sobre um arpejo lento
+      if (m) tone(freq(m[0]), t, m[1] * spb * 0.98, 'triangle', 0.55, musicBus);
+      tone(freq(tri[[0, 1, 2, 3, 2, 1, 2, 1][pos]]), t, spb * 1.4, 'triangle', 0.14, musicBus);
+      if (pos === 0) tone(freq(root), t, spb * 7, 'triangle', 0.4, musicBus);
+    } else if (sg.style === 'heroi') {
+      // Herói: metais em duas vozes, tímpano e caixa de marcha
+      if (m) {
+        tone(freq(m[0]), t, m[1] * spb * 0.92, 'pulse', 0.42, musicBus);
+        tone(freq(m[0] - 12), t, m[1] * spb * 0.92, 'sawtooth', 0.12, musicBus);
+      }
+      tone(freq(pos % 4 === 0 ? root : root + 7), t, spb * 0.8, 'triangle', 0.65, musicBus);
+      if (pos === 0 || pos === 4) { kick(t, musicBus); tri.forEach((n) => tone(freq(n), t, spb * 3, 'triangle', 0.1, musicBus)); }
+      if (pos === 2 || pos === 6 || pos === 7) noise(t, 0.06, 0.2, 'bandpass', 2400, musicBus);
     } else if (sg.style === 'arcade') {
       // Fliperama: melodia de pulso, arpejo rápido, baixo saltitante, bateria
       if (m) tone(freq(m[0]), t, m[1] * spb * 0.85, 'pulse', 0.42, musicBus);
@@ -313,6 +398,30 @@ const Audio8 = (() => {
 
   function stopMusic() { musicOn = false; }
 
+  // Canal de música novo: cala na hora as notas que ainda soavam no antigo
+  function novoCanal() {
+    if (!ac) return;
+    const velho = musicBus;
+    velho.gain.cancelScheduledValues(ac.currentTime);
+    velho.gain.setTargetAtTime(0, ac.currentTime, 0.03);
+    setTimeout(() => velho.disconnect(), 400);
+    musicBus = ac.createGain();
+    musicBus.gain.value = MUSICA_VOL;
+    musicBus.connect(master);
+  }
+  // Cutscene: liga o modo cena, em que só a cena decide a música
+  function modoCena(on) {
+    emCena = on;
+    musicOn = false;
+    novoCanal();
+  }
+  // Troca a música da cena; null é silêncio
+  function cena(nome) {
+    musicOn = false;
+    novoCanal();
+    if (nome) startMusic(nome);
+  }
+
   // Primeiro toque na tela: libera o áudio (exigência do iOS/Android) e começa a música
   function unlock() {
     init();
@@ -323,7 +432,7 @@ const Audio8 = (() => {
     b.buffer = ac.createBuffer(1, 1, 22050);
     b.connect(ac.destination);
     b.start(0);
-    if (!musicOn) startMusic(infMode ? 'infinito' : level);
+    if (!musicOn && !emCena) startMusic(infMode ? 'infinito' : level);
   }
 
   function setLevel(lv) { if (!infMode && lv !== level) { level = lv; step = 0; } }
@@ -402,6 +511,45 @@ const Audio8 = (() => {
         piano(freq([84, 88, 91][arg % 3]), t, 0.35, sfxBus);
         piano(freq([96, 100, 103][arg % 3]), t + 0.08, 0.3, sfxBus);
         break;
+      // Efeitos das cutscenes
+      case 'letra': tone(arg ? 620 : 330, t, 0.03, 'square', 0.09, sfxBus); break;
+      case 'passo': noise(t, 0.05, 0.4, 'lowpass', 500, sfxBus); tone(95, t, 0.06, 'triangle', 0.5, sfxBus, 60); break;
+      case 'corre': for (let i = 0; i < 5; i++) noise(t + i * 0.08, 0.04, 0.3, 'lowpass', 900, sfxBus); break;
+      case 'pincel': [0, 0.12, 0.24].forEach((d, i) => noise(t + d, 0.09, 0.25, 'bandpass', 1400 + i * 700, sfxBus)); break;
+      case 'laco': noise(t, 0.12, 0.35, 'bandpass', 2600, sfxBus); tone(420, t, 0.12, 'triangle', 0.4, sfxBus, 840); break;
+      case 'pano': noise(t, 0.12, 0.22, 'bandpass', 1900, sfxBus); break;
+      case 'brilho': [1319, 1760, 2637].forEach((f, i) => tone(f, t + i * 0.06, 0.16, 'triangle', 0.35, sfxBus)); break;
+      case 'plim': tone(1568, t, 0.1, 'triangle', 0.5, sfxBus); tone(2093, t + 0.08, 0.22, 'triangle', 0.5, sfxBus); break;
+      case 'blip': tone(440 * Math.pow(2, arg / 12), t, 0.09, 'pulse', 0.35, sfxBus); break;
+      case 'luzfalha': noise(t, 0.05, 0.4, 'highpass', 3000, sfxBus); noise(t + 0.33, 0.07, 0.5, 'highpass', 2500, sfxBus); tone(300, t + 0.35, 0.5, 'sawtooth', 0.25, sfxBus, 45); break;
+      case 'acende': noise(t, 0.03, 0.4, 'highpass', 4000, sfxBus); tone(880, t + 0.02, 0.1, 'square', 0.12, sfxBus); break;
+      case 'porta': [0, 0.13, 0.25, 0.4, 0.52].forEach((d, i) => tone(210 + i * 42, t + d, 0.14, 'sawtooth', 0.2, sfxBus, 260 + i * 55)); break;
+      case 'gole': for (let i = 0; i < 8; i++) { noise(t + i * 0.11, 0.09, 0.28, 'bandpass', 700 + i * 170, sfxBus); tone(170 + i * 22, t + i * 0.11, 0.07, 'square', 0.1, sfxBus, 250 + i * 22); } break;
+      case 'golinho': for (let i = 0; i < 4; i++) noise(t + i * 0.1, 0.08, 0.22, 'bandpass', 900 + i * 220, sfxBus); break;
+      case 'ah': tone(330, t, 0.3, 'triangle', 0.4, sfxBus, 220); break;
+      case 'forca': tone(150, t, 0.32, 'sawtooth', 0.26, sfxBus, 235); noise(t, 0.3, 0.15, 'lowpass', 700, sfxBus); break;
+      case 'escorrega': tone(500, t, 0.34, 'square', 0.25, sfxBus, 1500); break;
+      case 'tombo': kick(t, sfxBus); noise(t, 0.22, 0.7, 'lowpass', 700, sfxBus); tone(130, t, 0.2, 'square', 0.3, sfxBus, 55); break;
+      case 'arrasto': noise(t, 0.4, 0.42, 'bandpass', 420, sfxBus); noise(t + 0.1, 0.3, 0.25, 'bandpass', 800, sfxBus); break;
+      case 'desliza': noise(t, 0.35, 0.2, 'bandpass', 1500, sfxBus); break;
+      case 'cortina': noise(t, 0.4, 0.3, 'bandpass', 1200, sfxBus); tone(700, t, 0.4, 'triangle', 0.3, sfxBus, 180); break;
+      case 'fumaca': noise(t, 1.4, 0.25, 'lowpass', 600, sfxBus); break;
+      case 'gota': tone(1100, t, 0.05, 'triangle', 0.8, sfxBus, 1900); tone(1500, t + 0.06, 0.14, 'triangle', 0.4, sfxBus, 900); break;
+      case 'facho': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, t + i * 0.09, 0.5, 'triangle', 0.32, sfxBus)); break;
+      case 'pouso': kick(t, sfxBus); noise(t, 0.3, 0.5, 'lowpass', 900, sfxBus); break;
+      case 'lanca': tone(500, t, 0.25, 'triangle', 0.4, sfxBus, 1300); break;
+      case 'splat': noise(t, 0.16, 0.8, 'lowpass', 1500, sfxBus); tone(420, t, 0.12, 'square', 0.3, sfxBus, 90); break;
+      case 'pff': noise(t, 0.28, 0.35, 'highpass', 2600, sfxBus); break;
+      case 'risada': [0, 0.13, 0.26, 0.39].forEach((d, i) => tone(330 - i * 18, t + d, 0.09, 'square', 0.24, sfxBus, 250)); break;
+      case 'enjoo': tone(220, t, 0.7, 'triangle', 0.6, sfxBus, 110); tone(233, t + 0.05, 0.7, 'square', 0.12, sfxBus, 104); break;
+      case 'treme': for (let i = 0; i < 4; i++) tone(1900, t + i * 0.06, 0.03, 'square', 0.16, sfxBus); break;
+      case 'tremeForte': for (let i = 0; i < 15; i++) tone(i % 2 ? 1700 : 2100, t + i * 0.062, 0.035, 'square', 0.22, sfxBus); break;
+      case 'olhos': tone(180, t, 0.12, 'square', 0.3, sfxBus, 620); tone(180, t + 0.13, 0.14, 'square', 0.3, sfxBus, 820); break;
+      case 'pisca': tone(900, t, 0.04, 'triangle', 0.5, sfxBus, 500); tone(700, t + 0.09, 0.04, 'triangle', 0.5, sfxBus, 420); break;
+      case 'letreiro': [196, 185, 147].forEach((f, i) => tone(f, t + i * 0.14, i === 2 ? 0.7 : 0.13, 'sawtooth', 0.26, sfxBus)); break;
+      case 'clinc': tone(1800, t, 0.06, 'triangle', 0.5, sfxBus); break;
+      case 'enfeitica': [330, 415, 523, 659, 831, 1047].forEach((f, i) => tone(f, t + i * 0.07, 0.24, 'pulse', 0.26, sfxBus)); break;
+      case 'natal': [784, 988, 1175, 1568].forEach((f, i) => { tone(f, t + i * 0.09, 0.3, 'pulse', 0.32, sfxBus); tone(f * 2, t + i * 0.09, 0.4, 'triangle', 0.25, sfxBus); }); break;
       default:
     }
   }
@@ -460,7 +608,7 @@ const Audio8 = (() => {
   }
 
   return {
-    unlock, startMusic, stopMusic, setLevel, toggleMute, sfx, voice, jingle,
+    unlock, startMusic, stopMusic, setLevel, toggleMute, sfx, voice, jingle, modoCena, cena,
     isMuted: () => muted,
   };
 })();

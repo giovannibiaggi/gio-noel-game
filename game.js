@@ -83,6 +83,7 @@
   const nameForm = document.getElementById('name-form');
   const nameInput = document.getElementById('player-name');
   const endlessBtn = document.getElementById('endless-btn');
+  const storyBtn = document.getElementById('story-btn');
   const endlessInfo = document.getElementById('endless-info');
   const endRecord = document.getElementById('end-record');
   const endNew = document.getElementById('end-new');
@@ -824,12 +825,28 @@
     const open = endlessUnlocked();
     endlessBtn.classList.toggle('hidden', !open);
     endlessInfo.classList.toggle('hidden', !open);
+    storyBtn.classList.toggle('hidden', store.get('gioNoelAbertura') !== '1');
     endlessInfo.textContent = `Recorde\n${recordOf(nameInput.value)}`;
   }
   nameInput.addEventListener('input', updateCover);
   updateCover();
 
-  nameForm.addEventListener('submit', (e) => { e.preventDefault(); startGame('normal'); });
+  // Abertura: passa sozinha só na primeira vez que alguém toca em JOGAR
+  nameForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (store.get('gioNoelAbertura') === '1') { startGame('normal'); return; }
+    store.set('gioNoelAbertura', '1');
+    nameInput.blur();
+    passaCena(['abertura'], () => startGame('normal'));
+  });
+  storyBtn.addEventListener('click', () => passaCena(['abertura'], showCover));
+  function passaCena(cenas, depois) {
+    startScreen.classList.add('hidden');
+    try {
+      Cutscenes.init(img);
+      Cutscenes.play(cenas, depois);
+    } catch (_) { depois(); } // sem a cena, o jogo segue normal
+  }
   endlessBtn.addEventListener('click', () => { if (endlessUnlocked()) startGame('endless'); });
   // Perdeu no jogo normal: recomeça da fase em que estava (vidas cheias, pontos do início da fase)
   function retryFromCheckpoint() {
@@ -892,7 +909,6 @@
       // vitória soma bônus de vitória e de corações (até 5)
       const total = score + (win ? PTS.win + Math.min(lives, 5) * PTS.life : 0);
       endScore.textContent = String(total);
-      if (win) store.set('gioNoelInfinito', '1'); // libera o modo infinito
       Audio8.jingle(win ? 'win' : 'lose');
     } else {
       const best = recordOf(playerName);
@@ -904,7 +920,8 @@
       endNew.classList.toggle('hidden', !isNew);
       Audio8.jingle(isNew ? 'win' : 'lose');
     }
-    setTimeout(() => endScreen.classList.remove('hidden'), 600);
+    if (victory) endScreen.classList.remove('hidden'); // vem direto das cenas
+    else setTimeout(() => endScreen.classList.remove('hidden'), 600);
   }
 
   // ---------- Lógica ----------
@@ -1066,10 +1083,15 @@
         startPhase(phase + 1);
       } else {
         state = 'win';
+        // Salva antes das cenas: quem fechar no meio não perde o infinito
+        const primeiraVez = !endlessUnlocked();
+        store.set('gioNoelInfinito', '1');
         for (let i = 0; i < 6; i++) {
           setTimeout(() => burst(20 + Math.random() * (W - 40), 60 + Math.random() * 200, ['#ff3b3b', '#7cff6b', '#ffd700', '#ffffff', '#3a6ee8'], 30, 120), i * 150);
         }
-        setTimeout(() => showEnd(true), 900);
+        setTimeout(() => passaCena(['final', 'creditos'], () => {
+          if (primeiraVez) passaCena(['secreta'], () => showEnd(true)); else showEnd(true);
+        }), 900);
       }
     }
   }
@@ -2175,15 +2197,29 @@
   function loop(t) {
     const dt = Math.min((t - lastTime) / 1000 || 0, 0.05);
     lastTime = t;
-    updateScenery(dt);
-    update(dt);
-    draw();
+    if (Cutscenes.ativa) {
+      Cutscenes.tick(ctx, dt);
+    } else {
+      updateScenery(dt);
+      update(dt);
+      draw();
+    }
     requestAnimationFrame(loop);
   }
 
   resetGame();
   state = 'menu';
   requestAnimationFrame(loop);
+
+  // Teste: ?cena=abertura&t=4.5 abre a cena parada nesse ponto; sem t, a cena passa inteira
+  const teste = new URLSearchParams(location.search);
+  if (['abertura', 'final', 'creditos', 'secreta'].includes(teste.get('cena'))) {
+    window.addEventListener('load', () => {
+      Cutscenes.init(img);
+      startScreen.classList.add('hidden');
+      Cutscenes.play([teste.get('cena')], showCover, parseFloat(teste.get('t')) || 0, teste.has('t'));
+    });
+  }
 
   // PWA: guarda os arquivos para abrir rápido e funcionar sem internet
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
